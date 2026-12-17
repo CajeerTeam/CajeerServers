@@ -5,6 +5,8 @@ use Cajeer\Servers\Auth\AuthController;
 use Cajeer\Servers\Auth\Oidc\SkiF4erLoginController;
 use Cajeer\Servers\Auth\Oidc\SkiF4erSessionController;
 use Cajeer\Servers\Auth\Oidc\SkiF4erAccountController;
+use Cajeer\Servers\Auth\Oidc\IdentityAdministrationController;
+use Cajeer\Servers\Auth\Oidc\IdentityPolicy;
 use Cajeer\Servers\Config\EnvironmentLoader;
 use Cajeer\Servers\Http\Exception\HttpException;
 use Cajeer\Servers\Api\Controller\AdminController;
@@ -65,7 +67,11 @@ return static function (Router $router, ServiceContainer $container): void {
         $routes->get($executionBase.'/{execution}',$scriptHandler('execution'));
         $routes->post($executionBase.'/{execution}/cancel',$scriptHandler('cancelExecution'),['additionalProperties'=>false]);
         $routes->group('/auth', static function (Router $auth) use ($container): void {
-            $auth->get('/skif4er/status', static fn (HttpRequest $r): HttpResponse => SkiF4erLoginController::status());
+            $auth->get('/skif4er/status', static function (HttpRequest $r) use ($container): HttpResponse {
+                $enabled=EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false')==='true';
+                $allow=$enabled && $container->get(IdentityPolicy::class)->allows('login');
+                return HttpResponse::json(['enabled'=>$allow,'registration_enabled'=>$allow && $container->get(IdentityPolicy::class)->allows('register')]);
+            });
             $oidc = static function () use ($container): SkiF4erLoginController {
                 if (EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false') !== 'true') {
                     throw new HttpException(404,'Not Found','not_found');
@@ -159,6 +165,26 @@ return static function (Router $router, ServiceContainer $container): void {
             ]);
             $security->post('/users/{id}/roles/{slug}', static fn (HttpRequest $r): HttpResponse => $handler()->grantRole($r));
             $security->delete('/users/{id}/roles/{slug}', static fn (HttpRequest $r): HttpResponse => $handler()->revokeRole($r));
+            // Real provider administration. Each call authenticates a session, and all writes
+            // require CSRF, explicit RBAC and fresh local password / MFA in the service.
+            $identityAdmin=static fn():IdentityAdministrationController=>$container->get(IdentityAdministrationController::class);
+            $identityConfirm=['required'=>['password'], 'properties'=>[
+                'password'=>['type'=>'string','minLength'=>1,'maxLength'=>1024],
+                'mfa_code'=>['type'=>'string','minLength'=>6,'maxLength'=>64]],'additionalProperties'=>false];
+            $identityPolicy=['required'=>['password'],'properties'=>[
+                'password'=>['type'=>'string','minLength'=>1,'maxLength'=>1024],
+                'mfa_code'=>['type'=>'string','minLength'=>6,'maxLength'=>64],
+                'external_login_enabled'=>['type'=>'boolean'],
+                'linking_enabled'=>['type'=>'boolean'],
+                'registration_enabled'=>['type'=>'boolean']], 'additionalProperties'=>false];
+            $security->get('/identity/policy',static fn(HttpRequest $r):HttpResponse=>$identityAdmin()->policy($r));
+            $security->get('/identity/diagnostics',static fn(HttpRequest $r):HttpResponse=>$identityAdmin()->probe($r));
+            $security->patch('/identity/policy',static fn(HttpRequest $r):HttpResponse=>$identityAdmin()->setPolicy($r),$identityPolicy);
+            $security->get('/identity/accounts',static fn(HttpRequest $r):HttpResponse=>$identityAdmin()->identities($r));
+            $security->patch('/identity/accounts/{id}',static fn(HttpRequest $r):HttpResponse=>$identityAdmin()->setIdentity($r),[
+                'required'=>['enabled','password'],'properties'=>['enabled'=>['type'=>'boolean']]+$identityConfirm['properties'],
+                'additionalProperties'=>false]);
+            $security->post('/identity/accounts/{id}/unlink',static fn(HttpRequest $r):HttpResponse=>$identityAdmin()->unlink($r),$identityConfirm);
             $security->get('/audit', static fn (HttpRequest $r): HttpResponse => $handler()->audit($r));
             $security->get('/webhooks', static fn (HttpRequest $r): HttpResponse => $handler()->webhooks($r));
             $security->post('/webhooks', static fn (HttpRequest $r): HttpResponse => $handler()->createWebhook($r), [

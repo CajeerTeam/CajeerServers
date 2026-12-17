@@ -23,6 +23,7 @@ final class SkiF4erAccounts
         private readonly AuthenticationService $auth,
         private readonly TwoFactorManager $twoFactor,
         private readonly RateLimiter $limiter,
+        private readonly IdentityPolicy $policy,
     ) {}
 
     public static function registrationEnabled(): bool
@@ -51,14 +52,20 @@ final class SkiF4erAccounts
         if (strlen($password) < 1 || strlen($password) > 1024) throw self::denied();
         $result=$this->database->transaction(function(PDO $pdo) use($principal,$password,$mfa): string {
             SessionService::assertLive($pdo,$principal);
-            // Return rather than throw on invalid credentials so the rate-limit hit
-            // is committed and cannot be bypassed through transaction rollback.
-            if (!$this->limiter->hit($pdo,'auth.external.account.stepup',$principal['user']['id'],5,900)) return 'limited';
+            // Only invalid confirmations count toward the persistent abuse budget;
+            // otherwise normal administration would lock operators out after five actions.
+            $category='auth.external.account.stepup';$id=$principal['user']['id'];
+            if (!$this->limiter->allowed($pdo,$category,$id,5)) return 'limited';
             $stmt=$pdo->prepare('SELECT password_hash,two_factor_enabled FROM users WHERE id=:id AND is_active FOR UPDATE');
-            $stmt->execute(['id'=>$principal['user']['id']]);
+            $stmt->execute(['id'=>$id]);
             $user=$stmt->fetch(PDO::FETCH_ASSOC);
-            if (!is_array($user) || !is_string($user['password_hash']) || !password_verify($password,$user['password_hash'])) return 'denied';
-            if (SessionService::dbBool($user['two_factor_enabled']) && !$this->twoFactor->verifyLogin($pdo,$principal['user']['id'],$mfa)) return 'denied';
+            $passwordOk=is_array($user) && is_string($user['password_hash']) && password_verify($password,$user['password_hash']);
+            $mfaOk=$passwordOk && (!SessionService::dbBool($user['two_factor_enabled']) || $this->twoFactor->verifyLogin($pdo,$id,$mfa));
+            if (!$passwordOk || !$mfaOk) {
+                // Failure is committed; returning an error from this closure without
+                // throwing prevents rolling back the durable limiter hit.
+                return $this->limiter->hit($pdo,$category,$id,5,900)?'denied':'limited';
+            }
             return 'ok';
         });
         if ($result==='limited') throw new HttpException(429,'Too many security confirmations.','rate_limited',['Retry-After'=>'900']);
@@ -69,6 +76,7 @@ final class SkiF4erAccounts
     public function beginLink(array $principal, SkiF4erFlow $flow, string $password, ?string $mfa): array
     {
         $this->auth->assertInstalled();
+        if (!$this->policy->allows('link')) throw new HttpException(403,'External account linking disabled.','identity_policy_denied');
         $this->stepUp($principal,$password,$mfa);
         $begin=$flow->begin();
         $browser=OidcTokenVerifier::b64(random_bytes(32));
@@ -112,7 +120,7 @@ RETURNING user_id::text,session_id::text
 SQL);
             $stmt->execute(['state'=>hash('sha256',$state),'browser'=>hash('sha256',$browser)]);
             $row=$stmt->fetch(PDO::FETCH_ASSOC);
-            if (!is_array($row)) throw self::denied();
+            if (!is_array($row) || !$this->policy->allows('link',$pdo,true)) throw self::denied();
             $pdo->prepare('SELECT pg_advisory_xact_lock(hashtextextended(:lock,0))')
                 ->execute(['lock'=>'skif4er-link:'.$row['user_id'].':'.$proof->issuer]);
             $user=$pdo->prepare('SELECT id FROM users WHERE id=:id AND is_active FOR UPDATE');
@@ -159,8 +167,9 @@ SQL);
      */
     public function registerIfEligible(VerifiedExternalIdentity $proof, string $address = 'unknown'): bool
     {
-        if (!self::registrationEnabled() || !$proof->isFresh(time()) || $proof->verifiedEmail===null) return false;
+        if (!self::registrationEnabled() || !$proof->isFresh(time()) || $proof->verifiedEmail===null || !$this->policy->allows('register')) return false;
         $result=$this->database->transaction(function(PDO $pdo) use($proof,$address): bool|string {
+            if (!$this->policy->allows('register',$pdo,true)) return false;
             $pdo->prepare('SELECT pg_advisory_xact_lock(hashtextextended(:lock,0))')
                 ->execute(['lock'=>'skif4er-email:'.$proof->verifiedEmail]);
             $pdo->prepare('SELECT pg_advisory_xact_lock(hashtextextended(:lock,0))')

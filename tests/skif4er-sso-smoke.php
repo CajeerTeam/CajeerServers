@@ -72,7 +72,7 @@ $check(str_contains((string)file_get_contents($root.'/core/Auth/SessionService.p
 $app=(new Application($root))->boot();
 try {
     $routes=$app->container()->get(Router::class)->routes();
-    $check(count($routes)===236,'236 real HTTP routes registered');
+    $check(count($routes)===242,'242 real HTTP routes registered');
     $map=array_column($routes,'methods','path');
     foreach(['/api/v1/auth/skif4er/logout','/api/v1/auth/skif4er/backchannel-logout','/api/v1/auth/sessions/revoke-others'] as $path) {
         $check(($map[$path]??null)===['POST'],'working POST route '.$path);

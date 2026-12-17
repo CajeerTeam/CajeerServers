@@ -93,6 +93,7 @@ $run('SkiF4er ID live local TLS/OIDC integration', ['python3','tests/skif4er-oid
 $run('SkiF4er ID browser login security regressions', [PHP_BINARY,'tests/skif4er-login-smoke.php'], $root);
 $run('SkiF4er ID account linking and provisioning regressions', [PHP_BINARY,'tests/skif4er-accounts-smoke.php'], $root);
 $run('SkiF4er signed back-channel logout and session protections', [PHP_BINARY,'tests/skif4er-sso-smoke.php'], $root);
+$run('SkiF4er identity administration policy and RBAC', [PHP_BINARY,'tests/skif4er-identity-admin-smoke.php'], $root);
 $run('Sealed candidate regressions', ['python3','tests/candidate-release-test.py'], $root);
 $run('Stable distribution signature and installation regressions', ['python3','tests/release-distribution-test.py'], $root);
 $run('Portable production output regressions', ['python3','tests/normalize-release-output-test.py'], $root);
@@ -169,6 +170,7 @@ if ($strict) {
         $run('SkiF4er browser login real PostgreSQL MFA and session integration', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-login-postgres-integration.php'], $root);
         $run('SkiF4er real PostgreSQL link, unlink and registration integration', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-accounts-postgres-integration.php'], $root);
         $run('SkiF4er real PostgreSQL SSO session revoke and race protection', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-sso-postgres-integration.php'], $root);
+        $run('SkiF4er real PostgreSQL identity administration and policy enforcement', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-identity-admin-postgres-integration.php'], $root);
         $run('PostgreSQL install / upgrade / recovery', [PHP_BINARY, 'tests/upgrade-postgres-integration.php'], $root, null, 600);
         $run('Full platform HTTP / PostgreSQL / TLS / DR journey', ['python3','tests/platform-http-e2e.py'], $root, null, 900);
         $installerDb = getenv('CAJEER_INSTALL_PG_TEST_DATABASE') ?: '';

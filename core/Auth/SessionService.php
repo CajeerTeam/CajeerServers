@@ -32,6 +32,14 @@ final class SessionService
             $binding->execute(['id'=>$identityId,'user'=>$user['id']]);
             $bound=$binding->fetch(PDO::FETCH_ASSOC);
             if (!is_array($bound)) return null;
+            // The SkiF4er administrative kill-switch applies to this pinned issuer only.
+            // Generic verified external identities remain backward-compatible.
+            $pinned=rtrim(\Cajeer\Servers\Config\EnvironmentLoader::getString('SKIF4ER_ID_ISSUER'),'/');
+            if ($pinned!=='' && hash_equals($pinned,(string)$bound['issuer'])) {
+                if (\Cajeer\Servers\Config\EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false')!=='true') return null;
+                $guard=$pdo->query('SELECT external_login_enabled FROM auth_identity_policy WHERE id=1 FOR SHARE');
+                if (!self::dbBool($guard->fetchColumn())) return null;
+            }
             // Serialize the OIDC callback with provider logout. A read of the revocation
             // marker alone races with a logout in a separate READ COMMITTED transaction.
             SsoTransactionLock::lock($pdo,(string)$bound['issuer'],(string)$bound['subject'],$providerSid);

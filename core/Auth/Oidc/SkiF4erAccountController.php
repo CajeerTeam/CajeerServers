@@ -23,7 +23,7 @@ final class SkiF4erAccountController
     {
         $principal=$this->auth->authenticate($request,sessionOnly:true);
         return HttpResponse::json(['data'=>$this->accounts->list($principal),
-            'registration_enabled'=>SkiF4erAccounts::registrationEnabled()]);
+            'registration_enabled'=>$this->container->get(IdentityPolicy::class)->allows('register')]);
     }
 
     public function beginLink(HttpRequest $request): HttpResponse

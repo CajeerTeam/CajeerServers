@@ -9,6 +9,22 @@ final class RateLimiter
 {
     public function __construct(private readonly SecretBox $secrets) {}
 
+    /** Check whether prior failures still block an identity. Must run under the
+     * calling authentication transaction's per-user lock, before credential checks.
+     * Successful confirmations do not consume the failure budget.
+     */
+    public function allowed(PDO $pdo, string $category, string $subject, int $limit): bool
+    {
+        if (preg_match('/^[a-z0-9_.-]{1,60}$/D',$category)!==1 || $subject==='' || $limit<1 || $limit>10000)
+            throw new \InvalidArgumentException('Invalid rate limit.');
+        $hash=$this->secrets->digest($subject,'limiter:'.$category);
+        $stmt=$pdo->prepare('SELECT hits,expires_at>now() AS active FROM security_rate_limits WHERE subject_hash=:hash FOR UPDATE');
+        $stmt->execute(['hash'=>$hash]);
+        $row=$stmt->fetch(PDO::FETCH_ASSOC);
+        if(!is_array($row))return true;
+        return !in_array($row['active'],[true,1,'1','t'],true) || (int)$row['hits']<$limit;
+    }
+
     public function hit(PDO $pdo, string $category, string $subject, int $limit, int $seconds): bool
     {
         if (preg_match('/^[a-z0-9_.-]{1,60}$/D', $category) !== 1

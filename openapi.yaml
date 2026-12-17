@@ -1,8 +1,8 @@
 openapi: 3.1.1
 info:
   title: CajeerServers REST API
-  version: 1.0.6
-  description: 'CajeerServers 1.0.6: infrastructure inventory, credentials, connectors, collection and operations.'
+  version: 1.0.7
+  description: 'CajeerServers 1.0.7: infrastructure management, SkiF4er ID identity administration, and operations.'
 servers:
 - url: /api/v1
 security: []
@@ -825,6 +825,109 @@ paths:
               - code
       parameters:
       - *id014
+  /security/identity/policy:
+    get:
+      operationId: readIdentityPolicy
+      summary: Читать действующую политику внешней идентификации
+      description: Требуется session и security.identities.read; client secret никогда не возвращается.
+      security: [{sessionAuth: []}]
+      responses:
+        '200': {description: Настройки политики}
+        '401': {description: Требуется локальная сессия}
+        '403': {description: Недостаточно RBAC прав}
+    patch:
+      operationId: updateIdentityPolicy
+      summary: Обновить OIDC login/link/registration политику
+      description: Требует CSRF, security.identity_policy.manage, повторный локальный пароль и MFA. Отключение входа отзывает внешние сессии.
+      security: [{sessionAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: {type: string, minLength: 1, maxLength: 1024}
+                mfa_code: {type: string, minLength: 6, maxLength: 64}
+                external_login_enabled: {type: boolean}
+                linking_enabled: {type: boolean}
+                registration_enabled: {type: boolean}
+      responses:
+        '200': {description: Политика сохранена}
+        '401': {description: Требуется локальная сессия}
+        '403': {description: Недостаточно прав либо step-up не подтверждён}
+        '422': {description: Некорректная политика}
+  /security/identity/diagnostics:
+    get:
+      operationId: probeIdentityProvider
+      summary: Реальная проверка OIDC Discovery и JWKS по HTTPS
+      description: Требует session и security.identities.read; секреты не выдаются.
+      security: [{sessionAuth: []}]
+      responses:
+        '200': {description: Результат OIDC provider probe}
+        '403': {description: Недостаточно прав}
+        '409': {description: Провайдер не настроен}
+  /security/identity/accounts:
+    get:
+      operationId: listExternalIdentities
+      summary: Просмотр внешних аккаунтов и числа активных сессий
+      description: Требует session и security.identities.read. Limit 1..100, offset 0..10000.
+      security: [{sessionAuth: []}]
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {in: query, name: offset, schema: {type: integer, minimum: 0, maximum: 10000}}
+      responses:
+        '200': {description: Привязанные внешние идентичности}
+        '403': {description: Недостаточно прав}
+  /security/identity/accounts/{id}:
+    patch:
+      operationId: setExternalIdentityActive
+      summary: Включить или отключить внешний аккаунт
+      description: Требует session, CSRF, security.identities.manage и повторной проверки credentials. Отключение отзывает связанные сессии.
+      security: [{sessionAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, password]
+              properties:
+                enabled: {type: boolean}
+                password: {type: string, minLength: 1, maxLength: 1024}
+                mfa_code: {type: string, minLength: 6, maxLength: 64}
+      responses:
+        '204': {description: Состояние изменено}
+        '403': {description: Недостаточно прав или неверное подтверждение}
+        '409': {description: Нельзя отключить последний способ входа}
+  /security/identity/accounts/{id}/unlink:
+    post:
+      operationId: adminUnlinkExternalIdentity
+      summary: Административная отвязка внешней идентичности
+      description: Требует session, CSRF, security.identities.manage, локальный пароль и MFA. Удаляет связанные сессии.
+      security: [{sessionAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: {type: string, minLength: 1, maxLength: 1024}
+                mfa_code: {type: string, minLength: 6, maxLength: 64}
+      responses:
+        '204': {description: Привязка удалена}
+        '403': {description: Недостаточно прав или неверное подтверждение}
+        '409': {description: Нельзя удалить последний способ входа}
   /security/roles:
     get:
       operationId: securityRoles

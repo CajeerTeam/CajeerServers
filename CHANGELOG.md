@@ -1,3 +1,7 @@
+## 1.0.7 — Identity Administration
+
+- DB-enforced provider policy, admin identity revoke/enable/unlink, RBAC and audit, diagnostics and admin panel.
+
 ## [1.0.5] — 2026-12-17 — SkiF4er ID Account Linking & Registration
 
 ## [1.0.6] — MFA, Sessions & SSO

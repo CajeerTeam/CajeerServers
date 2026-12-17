@@ -26,6 +26,7 @@ const links = computed(() => [
   { to: '/tasks', label: 'Очередь и задачи', permission: 'admin.jobs.read' },
   { to: '/scheduler', label: 'Планировщик', permission: 'admin.scheduler.read' },
   { to: '/users', label: 'Пользователи', permission: 'security.users.read' },
+  { to: '/identity', label: 'SkiF4er ID · управление', permission: 'security.identities.read' },
   { to: '/roles', label: 'Роли', permission: 'security.roles.read' },
   { to: '/audit', label: 'Аудит', permission: 'security.audit.read' },
   { to: '/system', label: 'Диагностика', permission: 'admin.dashboard.read' },

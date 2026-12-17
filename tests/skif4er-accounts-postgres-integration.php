@@ -8,6 +8,7 @@ use Cajeer\Servers\Audit\AuditLogger;
 use Cajeer\Servers\Auth\AuthenticationService;
 use Cajeer\Servers\Auth\Oidc\OidcTokenVerifier;
 use Cajeer\Servers\Auth\Oidc\SkiF4erAccounts;
+use Cajeer\Servers\Auth\Oidc\IdentityPolicy;
 use Cajeer\Servers\Auth\SessionCookie;
 use Cajeer\Servers\Auth\VerifiedExternalIdentity;
 use Cajeer\Servers\Config\ConfigRepository;
@@ -52,7 +53,9 @@ try {
  $box=new SecretBox();$audit=new AuditLogger($db);$limiter=new RateLimiter($box);
  $totp=new TwoFactorManager($db,$box,$audit,$limiter);
  $auth=new AuthenticationService($db,$config,$state,new SessionCookie($config),$totp,$limiter);
- $accounts=new SkiF4erAccounts($db,$auth,$totp,$limiter);
+ $originalRegistrationEnabled=$pdo->query('SELECT registration_enabled FROM auth_identity_policy WHERE id=1')->fetchColumn();
+ $pdo->exec('UPDATE auth_identity_policy SET registration_enabled=true WHERE id=1');
+ $accounts=new SkiF4erAccounts($db,$auth,$totp,$limiter,new IdentityPolicy($db));
  $suffix=bin2hex(random_bytes(8));$issuer='https://id.example.invalid/'.$suffix;$subject='fixture-'.$suffix;
  $email='oidc-existing-'.$suffix.'@example.invalid';$pass='Strong!Password!12345';
  $ins=$pdo->prepare('INSERT INTO users(email,name,password_hash) VALUES (:email,:name,:hash) RETURNING id::text');
@@ -100,7 +103,7 @@ try {
  $check(!$accounts->registerIfEligible(new VerifiedExternalIdentity($issuer,'blocked-'.$suffix,hash('sha256',random_bytes(32)),time(),time()+600,'blocked-'.$suffix.'@example.invalid')),'registration is disabled by policy');
  echo "SkiF4er real PostgreSQL link/unlink/registration integration: {$count} PASS.\n";
 } finally {
- if($db!==null){try{$pdo=$db->connection();foreach($created as $id)$pdo->prepare('DELETE FROM users WHERE id=:id')->execute(['id'=>$id]);}catch(Throwable $e){fwrite(STDERR,'Cleanup failed: '.$e::class."\n");}}
+ if($db!==null){try{$pdo=$db->connection();foreach($created as $id)$pdo->prepare('DELETE FROM users WHERE id=:id')->execute(['id'=>$id]);if(isset($originalRegistrationEnabled))$pdo->prepare('UPDATE auth_identity_policy SET registration_enabled=:enabled WHERE id=1')->execute(['enabled'=>($originalRegistrationEnabled==='t'||$originalRegistrationEnabled===true)?'true':'false']);}catch(Throwable $e){fwrite(STDERR,'Cleanup failed: '.$e::class."\n");}}
  foreach($original as $key=>$value){if($value===false)putenv($key);else putenv($key.'='.$value);}
  foreach(glob($root.'/storage/app/*')?:[] as $f) @unlink($f);
  @rmdir($root.'/storage/app');@rmdir($root.'/storage');@rmdir($root);

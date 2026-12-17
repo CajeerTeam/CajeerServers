@@ -18,6 +18,7 @@ final class SkiF4erLoginController
         private readonly SkiF4erFlow $flow,
         private readonly SkiF4erLoginService $login,
         private readonly SkiF4erAccounts $accounts,
+        private readonly IdentityPolicy $identityPolicy,
     ) {}
 
     /** Safe to call without building a disabled provider in the DI container. */
@@ -31,6 +32,7 @@ final class SkiF4erLoginController
     {
         $this->auth->requireSameOrigin($request);
         try {
+            if (!$this->identityPolicy->allows('login')) return self::redirect('/login?skif4er=unavailable');
             $begin=$this->flow->begin();
         } catch (Throwable $e) {
             error_log('SkiF4er login initiation failed: '.$e::class);
@@ -56,6 +58,7 @@ final class SkiF4erLoginController
             // Exactly one callback consumes the signed OIDC state. Link requests can
             // never be accepted as ordinary logins if their link cookie is missing.
             if ($isLink && SkiF4erAccounts::linkCookieFromHeader($header)===null) return $base;
+            if (!$this->identityPolicy->allows($isLink?'link':'login')) return $base;
             $proof=$this->flow->complete($state,$code,$browser);
             if ($isLink) {
                 $this->accounts->completeLink($state,SkiF4erAccounts::linkCookieFromHeader($header),$proof);

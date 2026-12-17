@@ -54,7 +54,7 @@ $root=dirname(__DIR__);
 $app=(new Application($root))->boot();
 $router=$app->container()->get(Router::class);
 $routes=$router->routes();
-$ok(count($routes)===236,'three self-service routes registered');
+$ok(count($routes)===242,'three self-service routes registered');
 $paths=array_map(static fn(array $route):string=>$route['path'],$routes);
 foreach(['/api/v1/auth/skif4er/identities','/api/v1/auth/skif4er/link/start','/api/v1/auth/skif4er/identities/{id}/unlink'] as $path)
     $ok(in_array($path,$paths,true),'production route '.$path);
