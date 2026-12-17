@@ -31,20 +31,20 @@ try {
         foreach(['config','routes','migrations/pgsql'] as $d)foreach(glob($source.'/'.$d.'/*') as $f)if(is_file($f))copy($f,$root.'/'.$d.'/'.basename($f));
         copy($source.'/.env.example',$root.'/.env.example');
     }
-    unlink($old.'/migrations/pgsql/0070_identity_administration.sql');
-    file_put_contents($old.'/VERSION',"1.0.6\n"); copy($source.'/VERSION',$new.'/VERSION');
-    // Rehearse the 1.0.3 schema: all sixty-six historical SQL files are unchanged.
+    // 1.0.7 already contains migration 0070; preserve every historical checksum.
+    file_put_contents($old.'/VERSION',"1.0.7\n"); copy($source.'/VERSION',$new.'/VERSION');
+    // Rehearse the 1.0.7 schema: all seventy historical SQL files are unchanged.
     $installer=new InstallService($old);
     $input=['APP_ENV'=>'local','APP_URL'=>'http://127.0.0.1:8080','APP_KEY'=>'','DB_CONNECTION'=>'pgsql','DB_HOST'=>$host,'DB_PORT'=>$port,'DB_DATABASE'=>$fromDb,'DB_USERNAME'=>$user,'DB_PASSWORD'=>$pass,'DB_SSLMODE'=>$ssl,'DB_SSLROOTCERT'=>'','admin_email'=>'upgrade@example.invalid','admin_name'=>'Upgrade Test','admin_password'=>'Upgrade test private administrator password'];
     $result=$installer->install($input);
-    $assert($result['installed']&&count($result['migrations'])===69,'clean install all sixty-nine migrations');
+    $assert($result['installed']&&count($result['migrations'])===70,'clean install all seventy migrations');
     $oldId=$installer->state()->record()['installation_id'];
     copy($old.'/.env',$new.'/.env');chmod($new.'/.env',0600);
     copy($old.'/storage/app/installed.json',$new.'/storage/app/installed.json');chmod($new.'/storage/app/installed.json',0600);
     $pdo=new PDO($dsn($fromDb),$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $hash=$pdo->query("SELECT password_hash FROM users WHERE email='upgrade@example.invalid'")->fetchColumn();
     $assert(is_string($hash)&&password_verify($input['admin_password'],$hash),'administrator credentials persisted');
-    // Create a genuine 1.0.5-format session before the new migration.
+    // Create a genuine 1.0.7-format session before the code-only release.
     $oldSession=\Cajeer\Servers\Auth\TokenCodec::issue('cs1');
     $oldCsrf=bin2hex(random_bytes(32));
     $legacy=$pdo->prepare("INSERT INTO auth_sessions(id,user_id,secret_hash,csrf_hash,expires_at,mfa_verified) SELECT :id,id,:secret,:csrf,now()+interval '12 hours',false FROM users WHERE email='upgrade@example.invalid'");
@@ -66,8 +66,8 @@ try {
     $oldSql=$old.'/migrations/pgsql/0060_network_configuration_backup.sql';$sql=file_get_contents($oldSql);file_put_contents($oldSql,$sql."\n-- altered\n");
     $reject(fn()=>$upgrade->run($old,$archive,$key),'source migration checksum drift rejected');file_put_contents($oldSql,$sql);
     $assert(!file_exists($archive)&&$upgrade->status()['upgrade']===null,'no side effects before verified source');
-    // Seed a prior completed journal and a valid delegation; 1.0.7 must preserve it.
-    $prior=['phase'=>'complete','from'=>'1.0.5','to'=>'1.0.6','installation_id'=>$oldId,'database'=>$fromDb,'upgrade_id'=>bin2hex(random_bytes(16))];
+    // Seed a prior completed journal and a valid delegation; 1.0.8 must preserve it.
+    $prior=['phase'=>'complete','from'=>'1.0.6','to'=>'1.0.7','installation_id'=>$oldId,'database'=>$fromDb,'upgrade_id'=>bin2hex(random_bytes(16))];
     file_put_contents($new.'/storage/app/upgrade.json',json_encode($prior));chmod($new.'/storage/app/upgrade.json',0600);
     $grant=$pdo->query("INSERT INTO connector_service_grants(workspace_id,target_id,actor_id,asset_id,credential_id,purpose,target_version,credential_version,operation,expires_at) SELECT gen_random_uuid(),gen_random_uuid(),id,gen_random_uuid(),gen_random_uuid(),'ssh',1,1,'inspect',now()+interval '1 hour' FROM users WHERE email='upgrade@example.invalid' RETURNING id")->fetchColumn();
     $pdo->prepare("INSERT INTO collection_plans(grant_id,name,collector_name,interval_seconds,next_due_at) VALUES(:g,'Legacy plan','ssh.inventory',60,now())")->execute(['g'=>$grant]);
@@ -82,12 +82,12 @@ try {
     $q=$pdo->prepare('SELECT g.revoked_at IS NULL AND p.enabled FROM connector_service_grants g JOIN collection_plans p ON p.grant_id=g.id WHERE g.id=:id');$q->execute(['id'=>$grant]);
     $assert(in_array($q->fetchColumn(),[true,'t','1',1],true),'migration preserves valid delegation and enabled plan');
     $assert($journal['backup_sha256']===hash_file('sha256',$archive),'backup hash pinned');
-    $assert((new InstallState($new))->record()['version']==='1.0.5','failed verification does not advance marker');
+    $assert((new InstallState($new))->record()['version']==='1.0.7','failed verification does not advance marker');
     $app->terminate();$app=null;putenv('REDIS_PORT='.$realRedisPort);
     $app=(new Application($new))->boot();$upgrade=new UpgradeService($app);$result=$upgrade->run($old,$archive,$key);
     $assert($result['upgrade']['phase']==='complete'&&$result['maintenance'],'resume completed without reopening');
     $assert($result['upgrade']['backup_sha256']===$journal['backup_sha256'],'resume reused exact archive');
-    $assert((new InstallState($new))->record()['version']==='1.0.7','successful verification advances marker');
+    $assert((new InstallState($new))->record()['version']==='1.0.8','successful verification advances marker');
     $assert((new InstallState($new))->record()['installation_id']===$oldId,'installation identity preserved');
     $assert($pdo->query("SELECT password_hash FROM users WHERE email='upgrade@example.invalid'")->fetchColumn()===$hash,'existing user unchanged');
     $assert((bool)$pdo->query("SELECT to_regclass('auth_oidc_transactions') IS NOT NULL")->fetchColumn(),'OIDC transaction storage migrated');
@@ -99,7 +99,7 @@ try {
     $assert($app->container()->get(CredentialsVault::class)->check()['ok'],'Vault verifier survives upgrade');
     $reject(fn()=>$upgrade->restore($key,$fromDb,$fromDb,$dir.'/bad-storage',$dir.'/bad-secrets'),'rollback cannot overwrite original database');
     $recovery=$dir.'/recovery';$storage=$dir.'/restored-storage';$report=$upgrade->restore($key,$restoreDb,$restoreDb,$storage,$recovery);
-    $assert($report['restored']&&$report['source_version']==='1.0.5','real pg_restore into isolated replacement');
+    $assert($report['restored']&&$report['source_version']==='1.0.7','real pg_restore into isolated replacement');
     $restored=new PDO($dsn($restoreDb),$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $assert($restored->query("SELECT installation_id::text FROM cajeer_installation WHERE singleton_id=1")->fetchColumn()===$oldId,'restored installation identity');
     $assert($restored->query("SELECT password_hash FROM users WHERE email='upgrade@example.invalid'")->fetchColumn()===$hash,'restored account data');

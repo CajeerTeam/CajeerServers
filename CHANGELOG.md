@@ -1,3 +1,11 @@
+## 1.0.8 — Security & Recovery
+
+- OIDC network requests now resolve and pin DNS endpoints to the validated IP used for the TLS connection, rejecting private/reserved destinations and unexpected redirects. Public HTTPS discovery/JWKS/token exchange remains functional; explicit localhost fixture exception is local-only and CA-pinned.
+- OAuth start and callback are limited with PostgreSQL-backed durable per-client-address budgets, including failed attempts.
+- Bounded `security:prune` now covers expired OIDC transient/replay/SSO revocation records without deleting the audit log.
+- Offline `auth:recover-local` recovers an existing administrator under exclusive maintenance lock, rotates the password, reactivates the account, disables external bindings, revokes sessions, tokens and sensitive grants and records an audit event. Resetting lost MFA requires two explicit flags.
+- Added executable regression checks for SSRF address policy, offline recovery input validation and real local TLS OIDC transport. Production IdP/DB/DR checks remain mandatory before stable publication.
+
 ## 1.0.7 — Identity Administration
 
 - DB-enforced provider policy, admin identity revoke/enable/unlink, RBAC and audit, diagnostics and admin panel.

@@ -93,6 +93,7 @@ $run('SkiF4er ID live local TLS/OIDC integration', ['python3','tests/skif4er-oid
 $run('SkiF4er ID browser login security regressions', [PHP_BINARY,'tests/skif4er-login-smoke.php'], $root);
 $run('SkiF4er ID account linking and provisioning regressions', [PHP_BINARY,'tests/skif4er-accounts-smoke.php'], $root);
 $run('SkiF4er signed back-channel logout and session protections', [PHP_BINARY,'tests/skif4er-sso-smoke.php'], $root);
+$run('SkiF4er security and offline recovery regressions', [PHP_BINARY,'tests/skif4er-security-recovery-smoke.php'], $root);
 $run('SkiF4er identity administration policy and RBAC', [PHP_BINARY,'tests/skif4er-identity-admin-smoke.php'], $root);
 $run('Sealed candidate regressions', ['python3','tests/candidate-release-test.py'], $root);
 $run('Stable distribution signature and installation regressions', ['python3','tests/release-distribution-test.py'], $root);

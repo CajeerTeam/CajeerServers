@@ -7,6 +7,8 @@ use Cajeer\Servers\Auth\AuthenticationService;
 use Cajeer\Servers\Auth\VerifiedExternalIdentity;
 use Cajeer\Servers\Database\DatabaseManager;
 use Cajeer\Servers\Security\SecretBox;
+use Cajeer\Servers\Security\RateLimiter;
+use Cajeer\Servers\Http\Exception\HttpException;
 use PDO;
 use RuntimeException;
 
@@ -21,12 +23,19 @@ final class SkiF4erFlow
         private readonly AuthenticationService $auth,
         private readonly SecretBox $secretBox,
         private readonly SkiF4erProvider $provider,
+        private readonly RateLimiter $limiter,
     ) {}
 
     /** @return array{authorization_url:string,state_cookie:string,expires_in:int} */
-    public function begin(): array
+    public function begin(string $clientAddress = 'unknown', string $purpose = 'login'): array
     {
         $this->auth->assertInstalled();
+        if (!in_array($purpose, ['login','link'], true)) throw new \InvalidArgumentException('Invalid OIDC transaction purpose.');
+        if (strlen($clientAddress) > 128 || $clientAddress === '') $clientAddress = 'unknown';
+        // A failed/busy request consumes a durable IP budget; the browser is never issued a state.
+        $allowed = $this->database->transaction(fn(PDO $pdo): bool =>
+            $this->limiter->hit($pdo, 'auth.oidc.begin.'.$purpose, $clientAddress, 20, 900));
+        if (!$allowed) throw new HttpException(429,'Too many external login requests.','rate_limited',['Retry-After'=>'900']);
         $state = OidcTokenVerifier::b64(random_bytes(32));
         $browser = OidcTokenVerifier::b64(random_bytes(32));
         $nonce = OidcTokenVerifier::b64(random_bytes(32));

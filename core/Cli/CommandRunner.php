@@ -32,6 +32,7 @@ final class CommandRunner
         $lease = null;
         try {
             $maintenance = new \Cajeer\Servers\Update\Maintenance($this->app->basePath());
+            if ($command==='auth:recover-local') return (new LocalAccessRecoveryCommands($this->app))->recover($argv);
             if (in_array($command, ['maintenance:status','maintenance:enable','maintenance:disable','upgrade:apply','upgrade:restore'], true)) {
                 return (new UpgradeCommands($this->app))->run($command, $argv);
             }
@@ -124,6 +125,7 @@ CajeerServers CLI
   help                 Список доступных команд
   skif4er:doctor [--json]  Проверить реальный OIDC discovery и JWKS по HTTPS
   skif4er:link --user-id=UUID --subject-file=/private/subject.txt  Операторская привязка проверенной личности
+  auth:recover-local --user-id=UUID --password-file=/secure/password [--reset-mfa --acknowledge-mfa-loss]  Offline восстановление администратора
   php bin/script-sign.php generate <private-file>  Офлайн-ключ Ed25519
   php bin/script-sign.php sign <private-file> <signing-bytes-file>  Подпись версии
   scripts:work [max-jobs]                     Обработать очередь утверждённых скриптов (non-root)

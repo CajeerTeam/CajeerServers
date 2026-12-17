@@ -66,6 +66,12 @@ final class OperationalStats
             'security_rate_limits' => 'expires_at',
             'auth_sessions' => 'expires_at',
             'auth_external_assertions' => 'expires_at',
+            'auth_oidc_transactions' => 'expires_at',
+            'auth_oidc_link_requests' => 'expires_at',
+            'auth_oidc_pending_mfa' => 'expires_at',
+            'auth_oidc_logout_tokens' => 'expires_at',
+            'auth_oidc_revoked_sids' => 'expires_at',
+            'auth_oidc_revoked_subjects' => 'expires_at',
             'webhook_events' => 'received_at',
             'vault_use_grants' => 'expires_at',
         ];

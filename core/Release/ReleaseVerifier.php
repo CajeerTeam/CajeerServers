@@ -54,6 +54,8 @@ final class ReleaseVerifier
                   'core/Auth/Oidc/IdentityPolicy.php','core/Auth/Oidc/IdentityAdministration.php','core/Auth/Oidc/IdentityAdministrationController.php',
                   'migrations/pgsql/0070_identity_administration.sql','admin/pages/identity.vue',
                   'tests/skif4er-identity-admin-smoke.php','tests/skif4er-identity-admin-postgres-integration.php','docs/SkiF4er-Identity-Administration-1.0.7.md',
+                  'core/Auth/Oidc/OidcNetworkPolicy.php','core/Cli/LocalAccessRecoveryCommands.php',
+                  'tests/skif4er-security-recovery-smoke.php','docs/SkiF4er-Security-Recovery-1.0.8.md',
                   'migrations/pgsql/0007_admin_ui_permissions.sql', 'migrations/pgsql/0008_inventory_readiness.sql',
                   'core/Inventory/InventoryReadiness.php', 'migrations/pgsql/0009_organizations_workspaces.sql',
                   'core/Workspace/WorkspaceService.php', 'core/Workspace/WorkspaceController.php',

@@ -9,6 +9,7 @@ use Cajeer\Servers\Auth\Oidc\SkiF4erProvider;
 $dir=getenv('OIDC_FIXTURE_DIR');$port=getenv('OIDC_FIXTURE_PORT');
 if (!is_string($dir) || !is_dir($dir) || !ctype_digit($port)) throw new RuntimeException('Start live TLS fixture first.');
 $issuer='https://localhost:'.$port;
+putenv("APP_ENV=local"); putenv("SKIF4ER_ID_TEST_LOOPBACK=true");
 $secret='test-oidc-secret-'.bin2hex(random_bytes(12));
 file_put_contents($dir.'/client_secret',$secret);chmod($dir.'/client_secret',0600);
 foreach(['SKIF4ER_ID_ENABLED'=>'true','SKIF4ER_ID_ISSUER'=>$issuer,'SKIF4ER_ID_CLIENT_ID'=>'cajeer-test',

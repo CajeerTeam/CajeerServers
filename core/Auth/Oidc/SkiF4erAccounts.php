@@ -78,7 +78,7 @@ final class SkiF4erAccounts
         $this->auth->assertInstalled();
         if (!$this->policy->allows('link')) throw new HttpException(403,'External account linking disabled.','identity_policy_denied');
         $this->stepUp($principal,$password,$mfa);
-        $begin=$flow->begin();
+        $begin=$flow->begin((string)($_SERVER['REMOTE_ADDR']??'unknown'),'link');
         $browser=OidcTokenVerifier::b64(random_bytes(32));
         $this->database->transaction(function(PDO $pdo) use($principal,$begin,$browser): void {
             SessionService::assertLive($pdo,$principal);

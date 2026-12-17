@@ -6,6 +6,9 @@ namespace Cajeer\Servers\Auth\Oidc;
 use Cajeer\Servers\Auth\AuthenticationService;
 use Cajeer\Servers\Config\EnvironmentLoader;
 use Cajeer\Servers\Http\Exception\HttpException;
+use Cajeer\Servers\Security\RateLimiter;
+use Cajeer\Servers\Database\DatabaseManager;
+use PDO;
 use Cajeer\Servers\Runtime\HttpRequest;
 use Cajeer\Servers\Runtime\HttpResponse;
 use Throwable;
@@ -19,6 +22,8 @@ final class SkiF4erLoginController
         private readonly SkiF4erLoginService $login,
         private readonly SkiF4erAccounts $accounts,
         private readonly IdentityPolicy $identityPolicy,
+        private readonly DatabaseManager $database,
+        private readonly RateLimiter $limiter,
     ) {}
 
     /** Safe to call without building a disabled provider in the DI container. */
@@ -33,7 +38,7 @@ final class SkiF4erLoginController
         $this->auth->requireSameOrigin($request);
         try {
             if (!$this->identityPolicy->allows('login')) return self::redirect('/login?skif4er=unavailable');
-            $begin=$this->flow->begin();
+            $begin=$this->flow->begin(self::clientAddress());
         } catch (Throwable $e) {
             error_log('SkiF4er login initiation failed: '.$e::class);
             return self::redirect('/login?skif4er=unavailable');
@@ -48,6 +53,18 @@ final class SkiF4erLoginController
         $browser=SkiF4erFlow::cookieFromHeader($header);
         $state=$request->query['state']??null;
         $code=$request->query['code']??null;
+        // Limit unauthenticated callbacks before any state lookup or token exchange.
+        try {
+            $ip=self::clientAddress();
+            $allowed=$this->database->transaction(fn(PDO $pdo): bool =>
+                $this->limiter->hit($pdo,'auth.oidc.callback',$ip,60,900));
+        } catch (Throwable $e) {
+            error_log('OIDC callback admission failed: '.$e::class);
+            $allowed=false;
+        }
+        if (!$allowed) return self::redirect('/login?skif4er=unavailable')
+            ->withCookie(SkiF4erFlow::clearCookie())->withCookie(SkiF4erLoginService::clearCookie())
+            ->withCookie(SkiF4erAccounts::clearLinkCookie());
         $isLink=is_string($state) && $this->accounts->isLinkState($state);
         $base=self::redirect($isLink?'/settings?skif4er=link_failed':'/login?skif4er=failed')
             ->withCookie(SkiF4erFlow::clearCookie())->withCookie(SkiF4erLoginService::clearCookie())
