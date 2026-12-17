@@ -6,8 +6,8 @@ namespace Cajeer\Servers\Runtime;
 /** Immutable response with safe default headers and an optional Symfony HttpFoundation emitter. */
 final readonly class HttpResponse
 {
-    /** @param array<string,string> $headers */
-    public function __construct(public int $status, public string $body, public array $headers = [])
+    /** @param array<string,string> $headers @param list<string> $cookies */
+    public function __construct(public int $status, public string $body, public array $headers = [], public array $cookies = [])
     {
         if ($status < 100 || $status > 599) {
             throw new \InvalidArgumentException('Invalid HTTP status.');
@@ -44,19 +44,38 @@ final readonly class HttpResponse
             }
         }
         $headers[$name] = $value;
-        return new self($this->status, $this->body, $headers);
+        return new self($this->status, $this->body, $headers, $this->cookies);
+    }
+
+    /** Multiple independent Set-Cookie headers are required for an OIDC redirect:
+     * old state cleared, MFA ticket managed, and local session set atomically.
+     */
+    public function withCookie(string $cookie): self
+    {
+        if ($cookie === '' || strlen($cookie) > 4096 || preg_match('/[\x00-\x1f\x7f]/', $cookie) === 1
+            || !preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+=[^;]*;/', $cookie)) {
+            throw new \InvalidArgumentException('Invalid Set-Cookie header.');
+        }
+        return new self($this->status, $this->body, $this->headers, [...$this->cookies, $cookie]);
     }
 
     public function send(bool $head = false): void
     {
         $body = $head ? '' : $this->body;
         if (class_exists(\Symfony\Component\HttpFoundation\Response::class)) {
-            (new \Symfony\Component\HttpFoundation\Response($body, $this->status, $this->headers))->send();
+            $response = new \Symfony\Component\HttpFoundation\Response($body, $this->status, $this->headers);
+            foreach ($this->cookies as $cookie) {
+                $response->headers->setCookie(\Symfony\Component\HttpFoundation\Cookie::fromString($cookie));
+            }
+            $response->send();
             return;
         }
         http_response_code($this->status);
         foreach ($this->headers as $name => $value) {
             header($name . ': ' . $value, true, $this->status);
+        }
+        foreach ($this->cookies as $cookie) {
+            header('Set-Cookie: ' . $cookie, false, $this->status);
         }
         if (!$head) {
             echo $body;

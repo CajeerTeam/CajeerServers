@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 use Cajeer\Servers\Auth\AuthController;
+use Cajeer\Servers\Auth\Oidc\SkiF4erLoginController;
+use Cajeer\Servers\Config\EnvironmentLoader;
+use Cajeer\Servers\Http\Exception\HttpException;
 use Cajeer\Servers\Api\Controller\AdminController;
 use Cajeer\Servers\Security\SecurityController;
 use Cajeer\Servers\Api\Controller\HealthController;
@@ -60,6 +63,20 @@ return static function (Router $router, ServiceContainer $container): void {
         $routes->get($executionBase.'/{execution}',$scriptHandler('execution'));
         $routes->post($executionBase.'/{execution}/cancel',$scriptHandler('cancelExecution'),['additionalProperties'=>false]);
         $routes->group('/auth', static function (Router $auth) use ($container): void {
+            $auth->get('/skif4er/status', static fn (HttpRequest $r): HttpResponse => SkiF4erLoginController::status());
+            $oidc = static function () use ($container): SkiF4erLoginController {
+                if (EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false') !== 'true') {
+                    throw new HttpException(404,'Not Found','not_found');
+                }
+                return $container->get(SkiF4erLoginController::class);
+            };
+            $auth->get('/skif4er/start', static fn (HttpRequest $r): HttpResponse => $oidc()->start($r));
+            $auth->get('/skif4er/callback', static fn (HttpRequest $r): HttpResponse => $oidc()->callback($r));
+            $auth->post('/skif4er/finish', static fn (HttpRequest $r): HttpResponse => $oidc()->finish($r), [
+                'required'=>['mfa_code'], 'properties'=>['mfa_code'=>['type'=>'string','minLength'=>6,'maxLength'=>64]],
+                'additionalProperties'=>false,
+            ]);
+            $auth->post('/skif4er/cancel', static fn (HttpRequest $r): HttpResponse => $oidc()->cancel($r), ['additionalProperties'=>false]);
             $handler = static fn (): AuthController => $container->get(AuthController::class);
             $auth->post('/login', static fn (HttpRequest $r): HttpResponse => $handler()->login($r), [
                 'required' => ['email', 'password'],

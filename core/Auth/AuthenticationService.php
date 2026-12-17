@@ -95,13 +95,14 @@ final class AuthenticationService
 
     /** Internal only: an adapter must verify the external protocol before calling this.
      * No email matching, automatic provisioning, external roles, or externally asserted MFA.
+     * MFA retry is available only to server-held, browser-bound and rate-limited OIDC tickets.
      */
-    public function loginVerifiedExternal(VerifiedExternalIdentity $identity, string $clientAddress, ?string $mfaCode = null): array
+    public function loginVerifiedExternal(VerifiedExternalIdentity $identity, string $clientAddress, ?string $mfaCode = null, bool $mfaRetry = false): array
     {
         $this->assertInstalled();
         if (!$identity->isFresh(time())) throw self::unauthorized();
         $key = hash_hmac('sha256', "external\0" . $identity->issuer . "\0" . $identity->subject, $this->appKey());
-        $result = $this->database->transaction(function (PDO $pdo) use ($identity, $clientAddress, $mfaCode, $key): array {
+        $result = $this->database->transaction(function (PDO $pdo) use ($identity, $clientAddress, $mfaCode, $key, $mfaRetry): array {
             if ($this->rateLimiter !== null && !$this->rateLimiter->hit($pdo, 'login.ip', $clientAddress, 30, 900)) return ['ip_limited'=>true];
             if (!$this->lockLoginAttempts($pdo, $key)) return ['ip_limited'=>true];
             // Resolve only by the provider's stable issuer + subject. Lock user before binding.
@@ -124,13 +125,41 @@ final class AuthenticationService
             $consume->execute(['issuer'=>$identity->issuer,'digest'=>$identity->assertionDigest,'expires'=>$identity->exchangeExpiresAt()]);
             if ($consume->rowCount() !== 1) { $this->failedLogin($pdo,$key,'external'); return ['rejected'=>true]; }
             $session=$this->sessions->issue($pdo,$user,$mfaCode,$this->appKey(),$binding['id']);
-            if ($session === null) { $this->failedLogin($pdo,$key,'external'); return ['rejected'=>true]; }
+            if ($session === null) {
+                // A failed *local* MFA challenge must not burn the already verified
+                // external identity proof: the browser-bound pending challenge can retry.
+                // The attempt is still recorded and rate limited, and a successful
+                // issuance inserts the digest once to prevent assertion replay.
+                if ($mfaRetry) {
+                    $pdo->prepare('DELETE FROM auth_external_assertions WHERE issuer=:issuer AND assertion_digest=:digest')
+                        ->execute(['issuer'=>$identity->issuer,'digest'=>$identity->assertionDigest]);
+                }
+                $this->failedLogin($pdo,$key,'external'); return ['rejected'=>true];
+            }
             $pdo->prepare('DELETE FROM auth_login_attempts WHERE subject_hash=:hash')->execute(['hash'=>$key]);
             return $session;
-        }, 2);
+        }, $this->database->connection()->inTransaction() ? 1 : 2);
         if (($result['ip_limited'] ?? false) === true) throw new HttpException(429,'Too many login attempts.','login_rate_limited',['Retry-After'=>'900']);
         if (($result['rejected'] ?? false) === true) throw self::unauthorized();
         return $result;
+    }
+
+    /** Determine whether a freshly verified, pre-linked external identity requires local MFA.
+     * This is an internal server-side check, not an account-discovery endpoint.
+     */
+    public function externalRequiresMfa(VerifiedExternalIdentity $identity): bool
+    {
+        $this->assertInstalled();
+        if (!$identity->isFresh(time())) throw self::unauthorized();
+        $stmt=$this->database->connection()->prepare(<<<'SQL'
+SELECT u.two_factor_enabled FROM auth_external_identities e
+JOIN users u ON u.id=e.user_id
+WHERE e.issuer=:issuer AND e.subject=:subject AND e.enabled AND u.is_active
+SQL);
+        $stmt->execute(['issuer'=>$identity->issuer,'subject'=>$identity->subject]);
+        $row=$stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) throw self::unauthorized();
+        return self::dbBool($row['two_factor_enabled']);
     }
 
     /** Serialize even the first attempt for an unknown identity. */

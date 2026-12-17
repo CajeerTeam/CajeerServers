@@ -1,0 +1,97 @@
+<?php
+declare(strict_types=1);
+
+namespace Cajeer\Servers\Auth\Oidc;
+
+use Cajeer\Servers\Auth\AuthenticationService;
+use Cajeer\Servers\Config\EnvironmentLoader;
+use Cajeer\Servers\Http\Exception\HttpException;
+use Cajeer\Servers\Runtime\HttpRequest;
+use Cajeer\Servers\Runtime\HttpResponse;
+use Throwable;
+
+/** Browser redirects and a same-origin JSON MFA completion; no OAuth credentials enter URLs. */
+final class SkiF4erLoginController
+{
+    public function __construct(
+        private readonly AuthenticationService $auth,
+        private readonly SkiF4erFlow $flow,
+        private readonly SkiF4erLoginService $login,
+    ) {}
+
+    /** Safe to call without building a disabled provider in the DI container. */
+    public static function status(): HttpResponse
+    {
+        return HttpResponse::json(['enabled'=>EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false')==='true']);
+    }
+
+    public function start(HttpRequest $request): HttpResponse
+    {
+        $this->auth->requireSameOrigin($request);
+        try {
+            $begin=$this->flow->begin();
+        } catch (Throwable $e) {
+            error_log('SkiF4er login initiation failed: '.$e::class);
+            return self::redirect('/login?skif4er=unavailable');
+        }
+        return self::redirect($begin['authorization_url'])->withCookie($begin['state_cookie']);
+    }
+
+    public function callback(HttpRequest $request): HttpResponse
+    {
+        // The IdP navigates here using GET (authorization response mode=query).
+        $header=$request->header('Cookie','');
+        $browser=SkiF4erFlow::cookieFromHeader($header);
+        $state=$request->query['state']??null;
+        $code=$request->query['code']??null;
+        $base=self::redirect('/login?skif4er=failed')->withCookie(SkiF4erFlow::clearCookie())->withCookie(SkiF4erLoginService::clearCookie());
+        if (!is_string($browser) || !is_string($state) || !is_string($code)
+            || isset($request->query['error']) || strlen($code)>2048) return $base;
+        try {
+            $proof=$this->flow->complete($state,$code,$browser);
+            $accepted=$this->login->accept($proof,self::clientAddress());
+            if ($accepted['kind']==='mfa_required') {
+                return self::redirect('/login?skif4er=mfa')->withCookie(SkiF4erFlow::clearCookie())
+                    ->withCookie($accepted['cookie']);
+            }
+            return self::redirect('/')->withCookie(SkiF4erFlow::clearCookie())
+                ->withCookie(SkiF4erLoginService::clearCookie())->withCookie($accepted['login']['cookie']);
+        } catch (Throwable $e) {
+            // Avoid exposing identity existence, token details, internal errors or provider data.
+            error_log('SkiF4er login callback rejected: '.$e::class);
+            return $base;
+        }
+    }
+
+    public function finish(HttpRequest $request): HttpResponse
+    {
+        $this->auth->requireSameOrigin($request);
+        $ticket=SkiF4erLoginService::ticketFromHeader($request->header('Cookie',''));
+        if (!is_string($ticket)) {
+            throw new HttpException(401,'External login confirmation invalid.','external_login_invalid');
+        }
+        $input=$request->attribute('json');
+        $login=$this->login->finish($ticket,(string)$input['mfa_code'],self::clientAddress());
+        return HttpResponse::json(['user'=>$login['user'],'csrf_token'=>$login['csrf_token'],
+            'expires_in'=>$login['expires_in'],'auth_type'=>'session'])
+            ->withCookie(SkiF4erLoginService::clearCookie())->withCookie($login['cookie']);
+    }
+
+    public function cancel(HttpRequest $request): HttpResponse
+    {
+        $this->auth->requireSameOrigin($request);
+        $this->login->cancel(SkiF4erLoginService::ticketFromHeader($request->header('Cookie','')));
+        return (new HttpResponse(204,''))->withCookie(SkiF4erLoginService::clearCookie())
+            ->withCookie(SkiF4erFlow::clearCookie());
+    }
+
+    private static function clientAddress(): string
+    {
+        return (string)($_SERVER['REMOTE_ADDR']??'unknown');
+    }
+
+    private static function redirect(string $target): HttpResponse
+    {
+        return new HttpResponse(303,'',['Location'=>$target,'Cache-Control'=>'no-store']);
+    }
+}

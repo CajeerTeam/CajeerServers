@@ -1,3 +1,12 @@
+## [1.0.4] — 2026-12-17 — SkiF4er ID Login
+
+- Deliver live GET `/auth/skif4er/start` and `/callback` browser redirects, verified OIDC authorization code exchange, confidential token verification, and local signed-in session for an existing issuer/subject identity.
+- Introduce distinct short-lived Secure HttpOnly SameSite=Strict MFA ticket, AEAD-encrypted verified proof and durable 5-attempt limit in PostgreSQL migration 0067, with separate Nuxt TOTP/recovery confirmation; retain local MFA and existing external assertion replay protection.
+- Emit multiple independent Set-Cookie headers, clear transient cookies, avoid leaking OIDC secrets or account existence via callback, and reject cross-origin MFA mutations.
+- Add operator-only `skif4er:link` for an externally verified subject from private 0600 file; do not auto-link by email, register users or grant privileges.
+- Add real native cookie/router smoke and optional isolated PostgreSQL MFA E2E; retain live TLS OIDC verification from 1.0.3. Offline upgrade only 1.0.3 → 1.0.4, preserving all 66 previous migrations.
+- Source remains `development` until real SkiF4er ID registration, PostgreSQL, Nuxt production, browser E2E, signed release candidate, DR and soak acceptance pass.
+
 ## [1.0.3] — 2026-12-17 — SkiF4er ID Provider
 
 - Implement live OpenID Connect discovery and JWKS retrieval with pinned HTTPS issuer origin, verified TLS, no redirects and bounded timeouts/responses.

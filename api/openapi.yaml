@@ -1,8 +1,8 @@
 openapi: 3.1.1
 info:
   title: CajeerServers REST API
-  version: 1.0.3
-  description: 'CajeerServers 1.0.3: infrastructure inventory, credentials, connectors, collection and operations.'
+  version: 1.0.4
+  description: 'CajeerServers 1.0.4: infrastructure inventory, credentials, connectors, collection and operations.'
 servers:
 - url: /api/v1
 security: []
@@ -187,6 +187,96 @@ paths:
                   description: TOTP из authenticator либо recovery code; не сохраняется в логах.
       description: Argon2id; для пользователей с MFA обязателен mfa_code (6-значный TOTP либо одноразовый recovery code).
         Единый 401 при неверных учётных данных, rate limiting по account+IP и общему IP.
+  /auth/skif4er/status:
+    get:
+      operationId: skiF4erStatus
+      summary: Доступность дополнительного способа входа SkiF4er ID в конфигурации
+      security: []
+      responses:
+        '200':
+          description: Только флаг включения, без client ID, токенов или секретов
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+  /auth/skif4er/start:
+    get:
+      operationId: skiF4erBegin
+      summary: Начать защищённый OIDC Authorization Code + PKCE S256 вход
+      description: Переход браузера, одноразовые state и browser cookie, OIDC discovery с закреплённым issuer. Не принимает redirect URL от пользователя.
+      security: []
+      responses:
+        '303':
+          description: Переадресация на проверенный OIDC authorization endpoint с одноразовой state-cookie
+          headers:
+            Location: { description: Разрешённый HTTPS URL провайдера, schema: { type: string, format: uri } }
+            Set-Cookie: { description: Secure HttpOnly SameSite=Lax state cookie, schema: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Провайдер отключён }
+  /auth/skif4er/callback:
+    get:
+      operationId: skiF4erCallback
+      summary: OIDC callback с проверкой state, browser binding, токенов и локальной учётной записи
+      description: Одноразовый state погашается до HTTPS code exchange; внешние токены не выдаются браузеру. Нет регистрации или привязки по совпадению email.
+      security: []
+      parameters:
+        - in: query
+          name: state
+          required: true
+          schema: { type: string, minLength: 43, maxLength: 43 }
+        - in: query
+          name: code
+          required: true
+          schema: { type: string, maxLength: 2048 }
+      responses:
+        '303':
+          description: При успехе сессия + переход на /; при локальной MFA переход /login?skif4er=mfa; при отказе /login?skif4er=failed
+          headers:
+            Location: { description: Только локальные пути, schema: { type: string } }
+            Set-Cookie: { description: Несколько отдельных защищённых cookie — очистка state, MFA ticket либо локальная сессия, schema: { type: string } }
+        '404': { description: Провайдер отключён }
+  /auth/skif4er/finish:
+    post:
+      operationId: skiF4erFinish
+      summary: Подтвердить локальную MFA для уже проверенного входа SkiF4er ID
+      description: Не принимает issuer, subject, state, токены или ticket в теле. Билет только из HttpOnly cookie; до 5 попыток в пределах времени жизни доказательства.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_code]
+              properties:
+                mfa_code: { type: string, minLength: 6, maxLength: 64 }
+      responses:
+        '200':
+          description: MFA подтверждена, выдана обычная локальная сессия и CSRF token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Login' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/skif4er/cancel:
+    post:
+      operationId: skiF4erCancel
+      summary: Отменить ожидающий браузерный MFA-вход SkiF4er ID
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '204': { description: Ожидающий билет удалён и transient cookie очищены }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /auth/me:
     get:
       operationId: authMe

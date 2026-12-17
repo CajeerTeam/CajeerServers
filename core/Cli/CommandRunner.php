@@ -54,6 +54,7 @@ final class CommandRunner
                 'self:test' => $this->selfTest(),
                 'release:check' => $this->releaseCheck($argv),
                 'skif4er:doctor' => $this->skiF4erDoctor(in_array('--json', $argv, true)),
+                'skif4er:link' => (new SkiF4erIdentityCommands($this->app))->link($argv),
                 'install' => (new InstallCommand(new InstallService($this->app->basePath())))->run($argv),
                 'install:web-token' => $this->webInstallToken(),
                 'install:status' => $this->installStatus(in_array('--json', $argv, true), in_array('--database', $argv, true)),
@@ -122,6 +123,7 @@ CajeerServers CLI
 Рабочие команды:
   help                 Список доступных команд
   skif4er:doctor [--json]  Проверить реальный OIDC discovery и JWKS по HTTPS
+  skif4er:link --user-id=UUID --subject-file=/private/subject.txt  Операторская привязка проверенной личности
   php bin/script-sign.php generate <private-file>  Офлайн-ключ Ed25519
   php bin/script-sign.php sign <private-file> <signing-bytes-file>  Подпись версии
   scripts:work [max-jobs]                     Обработать очередь утверждённых скриптов (non-root)

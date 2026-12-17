@@ -45,6 +45,8 @@ final class ReleaseVerifier
                   'core/Auth/Oidc/SkiF4erConfig.php', 'core/Auth/Oidc/OidcHttp.php', 'core/Auth/Oidc/OidcTokenVerifier.php',
                   'core/Auth/Oidc/SkiF4erProvider.php', 'core/Auth/Oidc/SkiF4erFlow.php',
                   'migrations/pgsql/0066_skif4er_oidc.sql', 'tests/skif4er-oidc-smoke.php', 'tests/skif4er-oidc-https-integration.py', 'docs/SkiF4er-ID-Provider-1.0.3.md',
+                  'core/Auth/Oidc/SkiF4erLoginService.php', 'core/Auth/Oidc/SkiF4erLoginController.php', 'core/Cli/SkiF4erIdentityCommands.php', 'migrations/pgsql/0067_skif4er_browser_login.sql',
+                  'tests/skif4er-login-smoke.php', 'tests/skif4er-login-postgres-integration.php', 'docs/SkiF4er-ID-Login-1.0.4.md',
                   'migrations/pgsql/0007_admin_ui_permissions.sql', 'migrations/pgsql/0008_inventory_readiness.sql',
                   'core/Inventory/InventoryReadiness.php', 'migrations/pgsql/0009_organizations_workspaces.sql',
                   'core/Workspace/WorkspaceService.php', 'core/Workspace/WorkspaceController.php',

@@ -81,7 +81,9 @@ SQL);
         return $this->provider->exchange($code, $context['verifier'], $context['nonce']);
     }
 
-    /** Future browser controller uses this only after a fully verified provider callback. */
+    /** Trusted server integrations only; the browser callback uses SkiF4erLoginService
+     * to preserve a separate MFA confirmation step before issuing a local session.
+     */
     public function completeAndLogin(string $state, string $code, string $browserCookie, string $ip, ?string $mfa): array
     {
         $proof = $this->complete($state, $code, $browserCookie);

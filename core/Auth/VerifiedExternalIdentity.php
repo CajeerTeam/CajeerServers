@@ -5,7 +5,7 @@ namespace Cajeer\Servers\Auth;
 
 /** Internal handoff from a trusted provider adapter AFTER signature, issuer, audience,
  * nonce and protocol transaction verification. Never hydrate from request JSON/claims.
- * No provider is registered or exposed by this release.
+ * Only a trusted, cryptographically verified OIDC adapter may construct this proof.
  */
 final readonly class VerifiedExternalIdentity
 {
