@@ -1,3 +1,14 @@
+## 1.1.1 — OpenAI API Integration (development)
+
+- Production PHP Responses API HTTPS client with `store:false`, verified TLS, bounded payloads,
+  explicit model selection, bounded 429 retry and safe error handling.
+- Working `ai:ask`, `ai:doctor` and `ai:usage` commands (no browser-facing AI API yet).
+- Private file API key, PostgreSQL monthly budget reservation, actual token accounting,
+  and conservative retention for uncertain requests; migration 0071.
+- Real local HTTPS integration tests and PostgreSQL acceptance tests. The OpenAI live
+  acceptance gate is required for strict release verification; it was not run here.
+- Immediate offline upgrade 1.1.0 -> 1.1.1 and signed distribution support.
+
 ## 1.1.0 — Additional Auth: SkiF4er ID (public release candidate)
 
 - Supported offline upgrade from 1.0.9 to 1.1.0 with the existing encrypted backup and 70 immutable SQL migrations.

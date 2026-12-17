@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: CajeerServers REST API
-  version: 1.1.0
+  version: 1.1.1
   description: 'CajeerServers 1.1.0: infrastructure management, verified SkiF4er ID authentication, SSO and identity administration.'
 servers:
 - url: /api/v1

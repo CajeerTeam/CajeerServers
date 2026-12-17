@@ -23,7 +23,7 @@ def refuses(command, env, message):
     check(result.returncode!=0, message)
 
 version=(ROOT/'VERSION').read_text().strip()
-check(version=='1.1.0', 'current release is 1.1.0')
+check(version in ('1.1.0','1.1.1'), '1.1.0 stable release path is preserved')
 spec=importlib.util.spec_from_file_location('release_distribution',ROOT/'scripts/release-distribution.py')
 mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
 check('1.1.0' in (ROOT/'scripts/release-distribution.py').read_text(), 'stable distribution supports 1.1.0')
@@ -50,7 +50,7 @@ for name in ['E2E_SKIF4ER_PROVIDER_ORIGIN','E2E_SKIF4ER_USER','E2E_SKIF4ER_PASSW
              'E2E_SKIF4ER_USERNAME_SELECTOR','E2E_SKIF4ER_PASSWORD_SELECTOR','E2E_SKIF4ER_SUBMIT_SELECTOR']:
     check(name+':' in workflow, 'staging CI passes '+name)
 upgrade=(ROOT/'core/Update/UpgradeService.php').read_text()
-check("$from !== '1.0.9' || $to !== '1.1.0'" in upgrade, 'offline upgrade only accepts the immediate predecessor')
+check("$from !== '1.1.0' || $to !== '1.1.1'" in upgrade, 'offline upgrade only accepts the immediate predecessor')
 check('verify-deployment' in (ROOT/'scripts/verify-skif4er-live.php').read_text(), 'live probe checks sealed deployment bytes')
 check('72*3600' in (ROOT/'scripts/candidate-release.py').read_text(), 'real 72-hour candidate soak remains mandatory')
 print(f'SkiF4er 1.1.0 release security: {checks} checks passed')

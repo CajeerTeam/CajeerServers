@@ -380,6 +380,10 @@ def soak(check, seconds, interval, clock=time.monotonic, sleep=time.sleep):
 
 STRICT_REQUIRED = frozenset((
     'PHP lint',
+    'OpenAI API configuration and paid-request accounting smoke',
+    'OpenAI Responses API real local HTTPS integration',
+    'OpenAI PostgreSQL monthly budget admission and reconciliation',
+    'OpenAI live deployed Responses API',
     'SkiF4er ID cryptographic verification', 'SkiF4er ID live local TLS/OIDC integration',
     'SkiF4er ID browser login security regressions', 'SkiF4er ID account linking and provisioning regressions',
     'SkiF4er signed back-channel logout and session protections',

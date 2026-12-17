@@ -63,6 +63,7 @@ jobs:
           python3 tests/linux-events-integration.py
           python3 tests/connector-actions-https-integration.py
           python3 tests/vmmanager-https-integration.py
+          python3 tests/openai-https-integration.py
           python3 tests/vmmanager-power-https-integration.py
           python3 tests/host-transport-integration.py --ssh
           python3 tests/os-network-live-acceptance-integration.py
@@ -154,6 +155,7 @@ jobs:
           source scripts/ci-test-results.sh
           ci_test php tests/database-postgres-integration.php
           ci_test php tests/auth-postgres-integration.php
+          ci_test php tests/openai-postgres-integration.php
           ci_test php tests/skif4er-login-postgres-integration.php
           ci_test php tests/skif4er-accounts-postgres-integration.php
           ci_test php tests/skif4er-sso-postgres-integration.php

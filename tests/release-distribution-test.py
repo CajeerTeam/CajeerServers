@@ -191,4 +191,7 @@ class AuthenticationCoreDistributionTests(PatchDistributionTests):
 class StableAuth110DistributionTests(PatchDistributionTests):
     VERSION = '1.1.0'
 
+class OpenAI111DistributionTests(PatchDistributionTests):
+    VERSION = '1.1.1'
+
 if __name__ == '__main__': unittest.main(verbosity=2)

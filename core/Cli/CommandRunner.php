@@ -55,6 +55,7 @@ final class CommandRunner
                 'self:test' => $this->selfTest(),
                 'release:check' => $this->releaseCheck($argv),
                 'skif4er:doctor' => $this->skiF4erDoctor(in_array('--json', $argv, true)),
+                'ai:ask', 'ai:doctor', 'ai:usage' => (new OpenAICommands($this->app))->run($command, $argv),
                 'skif4er:link' => (new SkiF4erIdentityCommands($this->app))->link($argv),
                 'install' => (new InstallCommand(new InstallService($this->app->basePath())))->run($argv),
                 'install:web-token' => $this->webInstallToken(),
@@ -123,6 +124,9 @@ CajeerServers CLI
 
 Рабочие команды:
   help                 Список доступных команд
+  ai:ask [--json]       Реальный запрос OpenAI Responses API (prompt через stdin)
+  ai:doctor [--json]    Платная проверка OpenAI API и PostgreSQL-учета
+  ai:usage [--json]     Расход и бюджет OpenAI за текущий UTC-месяц
   skif4er:doctor [--json]  Проверить реальный OIDC discovery и JWKS по HTTPS
   skif4er:link --user-id=UUID --subject-file=/private/subject.txt  Операторская привязка проверенной личности
   auth:recover-local --user-id=UUID --password-file=/secure/password [--reset-mfa --acknowledge-mfa-loss]  Offline восстановление администратора
