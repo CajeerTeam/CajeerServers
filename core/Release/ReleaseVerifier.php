@@ -42,6 +42,9 @@ final class ReleaseVerifier
             'OpenAPI must match VERSION and use 3.1.1.');
         foreach (['public/index.php', 'core/bootstrap.php', 'bin/cajeer', 'routes/api.php',
                   'core/Auth/SessionService.php', 'core/Auth/VerifiedExternalIdentity.php', 'migrations/pgsql/0065_authentication_core.sql', 'tests/auth-postgres-integration.php', 'docs/Authentication-Core-Refactoring-1.0.2.md',
+                  'core/Auth/Oidc/SkiF4erConfig.php', 'core/Auth/Oidc/OidcHttp.php', 'core/Auth/Oidc/OidcTokenVerifier.php',
+                  'core/Auth/Oidc/SkiF4erProvider.php', 'core/Auth/Oidc/SkiF4erFlow.php',
+                  'migrations/pgsql/0066_skif4er_oidc.sql', 'tests/skif4er-oidc-smoke.php', 'tests/skif4er-oidc-https-integration.py', 'docs/SkiF4er-ID-Provider-1.0.3.md',
                   'migrations/pgsql/0007_admin_ui_permissions.sql', 'migrations/pgsql/0008_inventory_readiness.sql',
                   'core/Inventory/InventoryReadiness.php', 'migrations/pgsql/0009_organizations_workspaces.sql',
                   'core/Workspace/WorkspaceService.php', 'core/Workspace/WorkspaceController.php',

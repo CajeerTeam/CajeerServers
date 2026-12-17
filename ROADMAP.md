@@ -662,3 +662,8 @@ Roadmap основан на SemVer, LTS и security-release модели. При
 - [ ] 1.0.3 — реальный SkiF4er ID Provider (OIDC discovery, token exchange, проверка подписи/issuer/audience/nonce), затем 1.0.4 — браузерный вход.
 
 См. [Authentication Core Refactoring 1.0.2](docs/Authentication-Core-Refactoring-1.0.2.md).
+
+
+## 1.0.3 — SkiF4er ID Provider
+
+Рабочий OIDC провайдер: verified TLS Discovery, JWKS/RS256, PKCE S256, code exchange, 5-минутные атомарные browser-bound OAuth-транзакции в PostgreSQL. Имеется реальная команда проверки подключения `skif4er:doctor`; нет открытого маршрута входа до 1.0.4. См. [SkiF4er ID Provider 1.0.3](docs/SkiF4er-ID-Provider-1.0.3.md).

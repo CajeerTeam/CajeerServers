@@ -53,6 +53,7 @@ final class CommandRunner
                 'config:check', 'env:check', 'doctor' => $this->doctor(in_array('--json', $argv, true)),
                 'self:test' => $this->selfTest(),
                 'release:check' => $this->releaseCheck($argv),
+                'skif4er:doctor' => $this->skiF4erDoctor(in_array('--json', $argv, true)),
                 'install' => (new InstallCommand(new InstallService($this->app->basePath())))->run($argv),
                 'install:web-token' => $this->webInstallToken(),
                 'install:status' => $this->installStatus(in_array('--json', $argv, true), in_array('--database', $argv, true)),
@@ -84,6 +85,15 @@ final class CommandRunner
         } finally { if (is_resource($lease)) fclose($lease); }
     }
 
+    private function skiF4erDoctor(bool $json): int
+    {
+        $provider = new \Cajeer\Servers\Auth\Oidc\SkiF4erProvider(new \Cajeer\Servers\Auth\Oidc\SkiF4erConfig());
+        $report = $provider->probe();
+        fwrite(STDOUT, $json ? json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"
+            : "SkiF4er ID OIDC discovery, TLS and JWKS OK: " . $report['issuer'] . "\n");
+        return 0;
+    }
+
     private function syslog(string $path):int
     {
         $config=\Cajeer\Servers\Events\SyslogReceiver::config($path);
@@ -111,6 +121,7 @@ CajeerServers CLI
 
 Рабочие команды:
   help                 Список доступных команд
+  skif4er:doctor [--json]  Проверить реальный OIDC discovery и JWKS по HTTPS
   php bin/script-sign.php generate <private-file>  Офлайн-ключ Ed25519
   php bin/script-sign.php sign <private-file> <signing-bytes-file>  Подпись версии
   scripts:work [max-jobs]                     Обработать очередь утверждённых скриптов (non-root)

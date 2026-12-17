@@ -1,3 +1,11 @@
+## [1.0.3] — 2026-12-17 — SkiF4er ID Provider
+
+- Implement live OpenID Connect discovery and JWKS retrieval with pinned HTTPS issuer origin, verified TLS, no redirects and bounded timeouts/responses.
+- Implement authorization code + PKCE S256, confidential client_secret_basic token exchange, RS256 JWT/JWKS signature and claims verification including nonce, issuer, audience, azp and optional at_hash.
+- Implement encrypted, browser-bound, single-consumption PostgreSQL OAuth transactions (migration 0066) integrated with existing verified external session handoff. No public login route or automatic account linking.
+- Add CLI `skif4er:doctor` that makes real discovery/JWKS HTTPS requests; native JWT security regression tests. Strict release gate retained in development channel.
+- Support offline upgrade 1.0.2 → 1.0.3 preserving all 65 previously published migration checksums.
+
 ## [1.0.2] — 2026-11-15 — Authentication Core Refactoring
 
 - Share credential issuance, authentication, live-session checks and local MFA between password and trusted external identity exchange.
