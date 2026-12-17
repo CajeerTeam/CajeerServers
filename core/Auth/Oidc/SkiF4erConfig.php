@@ -14,6 +14,7 @@ final readonly class SkiF4erConfig
     public string $redirectUri;
     public string $clientSecret;
     public string $caFile;
+    public string $postLogoutRedirectUri;
 
     public function __construct()
     {
@@ -24,6 +25,13 @@ final readonly class SkiF4erConfig
         $this->clientId = EnvironmentLoader::getString('SKIF4ER_ID_CLIENT_ID');
         $this->redirectUri = EnvironmentLoader::getString('SKIF4ER_ID_REDIRECT_URI');
         $this->caFile = EnvironmentLoader::getString('SKIF4ER_ID_CA_FILE');
+        $this->postLogoutRedirectUri = EnvironmentLoader::getString('SKIF4ER_ID_POST_LOGOUT_REDIRECT_URI');
+        if ($this->postLogoutRedirectUri!=='') {
+            self::assertHttps($this->postLogoutRedirectUri);
+            if (!self::sameOrigin($this->postLogoutRedirectUri,$this->redirectUri)) {
+                throw new RuntimeException('Logout return URL must use the application origin.');
+            }
+        }
         if ($this->clientId === '' || strlen($this->clientId) > 256 || preg_match('/[^\x21-\x7e]/', $this->clientId)) {
             throw new RuntimeException('Invalid SkiF4er ID client ID.');
         }

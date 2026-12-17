@@ -1,8 +1,8 @@
 openapi: 3.1.1
 info:
   title: CajeerServers REST API
-  version: 1.0.5
-  description: 'CajeerServers 1.0.5: infrastructure inventory, credentials, connectors, collection and operations.'
+  version: 1.0.6
+  description: 'CajeerServers 1.0.6: infrastructure inventory, credentials, connectors, collection and operations.'
 servers:
 - url: /api/v1
 security: []
@@ -257,6 +257,54 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Идентичность не найдена }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/skif4er/logout:
+    post:
+      operationId: skiF4erRpLogout
+      summary: Отозвать собственную CajeerServers-сессию и предложить RP-initiated logout
+      description: Требуются действующая сессия и CSRF. Сессия отзывается независимо от доступности IdP; logout_url доступен только при объявленной IdP поддержке и зарегистрированном безопасном URL возврата.
+      security: [{ sessionAuth: [] }]
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Локальная сессия отозвана, cookie очищена
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logout_url]
+                properties:
+                  logout_url: { type: [string, 'null'], format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /auth/skif4er/backchannel-logout:
+    post:
+      operationId: skiF4erBackchannelLogout
+      summary: Подписанный OIDC Back-Channel Logout от SkiF4er ID
+      description: Доступен только при включённом провайдере, объявившем backchannel_logout_supported. Принимает только одно logout_token в form body, проверяет RS256, iss, aud, iat, jti и events. Отзывает совпадающие локальные сессии, не выдаёт новые.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logout_token]
+              additionalProperties: false
+              properties:
+                logout_token: { type: string, minLength: 10, maxLength: 32760 }
+      responses:
+        '200': { description: Подтверждение обработки или уже обработанного события }
+        '400': { description: Неверный JWT, replay format или неподдерживаемый IdP }
+        '404': { description: Провайдер отключён }
   /auth/skif4er/start:
     get:
       operationId: skiF4erBegin
@@ -451,6 +499,39 @@ paths:
       - sessionAuth: []
       - bearerAuth: []
       description: Bearer требует scope sessions:read. Сессионный доступ не требует token scope.
+  /auth/sessions/revoke-others:
+    post:
+      operationId: authRevokeOtherSessions
+      summary: Завершить все другие локальные и внешние сессии пользователя
+      description: Требуется CSRF, текущая живая сессия и свежий TOTP либо recovery code при включённой локальной 2FA. Текущая сессия сохраняется.
+      security: [{ sessionAuth: [] }]
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                mfa_code: { type: string, minLength: 6, maxLength: 64 }
+      responses:
+        '200':
+          description: Число отозванных сессий
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/sessions/{id}:
     delete:
       operationId: authRevokeSession

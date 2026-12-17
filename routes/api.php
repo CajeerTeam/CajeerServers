@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cajeer\Servers\Auth\AuthController;
 use Cajeer\Servers\Auth\Oidc\SkiF4erLoginController;
+use Cajeer\Servers\Auth\Oidc\SkiF4erSessionController;
 use Cajeer\Servers\Auth\Oidc\SkiF4erAccountController;
 use Cajeer\Servers\Config\EnvironmentLoader;
 use Cajeer\Servers\Http\Exception\HttpException;
@@ -78,6 +79,14 @@ return static function (Router $router, ServiceContainer $container): void {
                 'additionalProperties'=>false,
             ]);
             $auth->post('/skif4er/cancel', static fn (HttpRequest $r): HttpResponse => $oidc()->cancel($r), ['additionalProperties'=>false]);
+            $sso=static function()use($container):SkiF4erSessionController {
+                if (EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false')!=='true')
+                    throw new HttpException(404,'Not Found','not_found');
+                return $container->get(SkiF4erSessionController::class);
+            };
+            $auth->post('/skif4er/logout',static fn(HttpRequest $r):HttpResponse=>$sso()->logout($r),['additionalProperties'=>false]);
+            // Back-channel logout is a provider POST, not an authenticated user JSON request.
+            $auth->post('/skif4er/backchannel-logout',static fn(HttpRequest $r):HttpResponse=>$sso()->backchannel($r));
             // Listing and unlinking remain available while the IdP is disabled.
             // Only starting a new link needs an enabled provider.
             $accounts=static fn():SkiF4erAccountController=>$container->get(SkiF4erAccountController::class);
@@ -108,6 +117,9 @@ return static function (Router $router, ServiceContainer $container): void {
             ]);
             $auth->get('/sessions', static fn (HttpRequest $r): HttpResponse => $handler()->sessions($r));
             $auth->delete('/sessions/{id}', static fn (HttpRequest $r): HttpResponse => $handler()->revokeSession($r));
+            $auth->post('/sessions/revoke-others',static fn(HttpRequest $r):HttpResponse=>$handler()->revokeOtherSessions($r),[
+                'properties'=>['mfa_code'=>['type'=>'string','minLength'=>6,'maxLength'=>64]],'additionalProperties'=>false,
+            ]);
             $auth->get('/tokens', static fn (HttpRequest $r): HttpResponse => $handler()->tokens($r));
             $auth->post('/tokens', static fn (HttpRequest $r): HttpResponse => $handler()->createToken($r), [
                 'required' => ['name', 'scopes', 'expires_in'],

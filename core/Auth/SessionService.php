@@ -19,7 +19,7 @@ final class SessionService
      * in the same transaction. Local MFA is always enforced, including external logins.
      * Returning null permits the caller to commit rate-limit and failure audit records.
      */
-    public function issue(PDO $pdo, array $user, ?string $mfaCode, string $key, ?string $identityId = null): ?array
+    public function issue(PDO $pdo, array $user, ?string $mfaCode, string $key, ?string $identityId = null, ?string $providerSid = null, ?int $providerIssuedAt = null): ?array
     {
         if (!$pdo->inTransaction()) throw new \LogicException('Session issuance requires a transaction.');
         // Re-read the authoritative account under lock; never trust caller-supplied MFA flags.
@@ -28,9 +28,29 @@ final class SessionService
         $user=$lock->fetch(PDO::FETCH_ASSOC);
         if (!is_array($user) || !self::dbBool($user['is_active'])) return null;
         if ($identityId !== null) {
-            $binding=$pdo->prepare('SELECT 1 FROM auth_external_identities WHERE id=:id AND user_id=:user AND enabled FOR UPDATE');
+            $binding=$pdo->prepare('SELECT issuer,subject FROM auth_external_identities WHERE id=:id AND user_id=:user AND enabled FOR UPDATE');
             $binding->execute(['id'=>$identityId,'user'=>$user['id']]);
-            if (!$binding->fetchColumn()) return null;
+            $bound=$binding->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($bound)) return null;
+            // Serialize the OIDC callback with provider logout. A read of the revocation
+            // marker alone races with a logout in a separate READ COMMITTED transaction.
+            SsoTransactionLock::lock($pdo,(string)$bound['issuer'],(string)$bound['subject'],$providerSid);
+        }
+        if ($identityId !== null && $providerIssuedAt !== null) {
+            $guard=$pdo->prepare(<<<'SQL'
+SELECT 1 FROM auth_oidc_revoked_subjects r
+JOIN auth_external_identities e ON e.issuer=r.issuer AND e.subject=r.subject
+WHERE e.id=:identity AND r.expires_at>clock_timestamp() AND r.logout_issued_at>=to_timestamp(:issued)
+SQL);
+            $guard->execute(['identity'=>$identityId,'issued'=>$providerIssuedAt]);
+            if ($guard->fetchColumn()) return null;
+        }
+        $sidHash = $providerSid !== null ? hash('sha256', $providerSid) : null;
+        if ($identityId !== null && $sidHash !== null) {
+            // A logout event may win the race with a still-in-flight OIDC callback.
+            $revoked=$pdo->prepare('SELECT 1 FROM auth_oidc_revoked_sids WHERE issuer=(SELECT issuer FROM auth_external_identities WHERE id=:identity) AND sid_hash=:sid AND expires_at>clock_timestamp()');
+            $revoked->execute(['identity'=>$identityId,'sid'=>$sidHash]);
+            if ($revoked->fetchColumn()) return null;
         }
         $mfa = self::dbBool($user['two_factor_enabled'] ?? false);
         if ($mfa && ($this->twoFactor === null || !$this->twoFactor->verifyLogin($pdo, (string) $user['id'], $mfaCode))) return null;
@@ -38,11 +58,11 @@ final class SessionService
         $issued = TokenCodec::issue('cs1');
         $csrf = TokenCodec::csrf($issued['credential'], $key);
         $save = $pdo->prepare(<<<'SQL'
-INSERT INTO auth_sessions (id,user_id,secret_hash,csrf_hash,expires_at,mfa_verified,auth_method,external_identity_id,authenticated_at)
-VALUES (:id,:user,:secret,:csrf,now() + CAST(:ttl AS integer) * interval '1 second',:mfa,:method,:identity,now())
+INSERT INTO auth_sessions (id,user_id,secret_hash,csrf_hash,expires_at,mfa_verified,auth_method,external_identity_id,authenticated_at,provider_sid_hash)
+VALUES (:id,:user,:secret,:csrf,now() + CAST(:ttl AS integer) * interval '1 second',:mfa,:method,:identity,now(),:sid)
 SQL);
         $save->execute(['id'=>$issued['id'], 'user'=>$user['id'], 'secret'=>$issued['hash'], 'csrf'=>TokenCodec::digest($csrf),
-            'ttl'=>self::LIFETIME, 'mfa'=>$mfa ? 'true' : 'false', 'method'=>$method, 'identity'=>$identityId]);
+            'ttl'=>self::LIFETIME, 'mfa'=>$mfa ? 'true' : 'false', 'method'=>$method, 'identity'=>$identityId, 'sid'=>$sidHash]);
         $audit = $pdo->prepare("INSERT INTO audit_log (actor_type,actor_id,action,target_type,target_id,result,payload) VALUES ('user',:user,'auth.login.succeeded','session',:id,'success',CAST(:payload AS jsonb))");
         $audit->execute(['user'=>$user['id'], 'id'=>$issued['id'], 'payload'=>json_encode(['auth_method'=>$method,'mfa_verified'=>$mfa], JSON_THROW_ON_ERROR)]);
         return ['user'=>self::publicUser($user), 'cookie'=>$this->cookie->set($issued['credential']), 'csrf_token'=>$csrf, 'expires_in'=>self::LIFETIME];

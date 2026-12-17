@@ -28,7 +28,7 @@ final class AuthenticationService
         private readonly ConfigRepository $config,
         private readonly InstallState $state,
         private readonly SessionCookie $cookie,
-        ?TwoFactorManager $twoFactor = null,
+        private readonly ?TwoFactorManager $twoFactor = null,
         private readonly ?RateLimiter $rateLimiter = null,
     ) { $this->sessions = new SessionService($cookie, $twoFactor); }
 
@@ -124,7 +124,7 @@ final class AuthenticationService
             $consume=$pdo->prepare('INSERT INTO auth_external_assertions (issuer,assertion_digest,expires_at) VALUES (:issuer,:digest,to_timestamp(:expires)) ON CONFLICT DO NOTHING');
             $consume->execute(['issuer'=>$identity->issuer,'digest'=>$identity->assertionDigest,'expires'=>$identity->exchangeExpiresAt()]);
             if ($consume->rowCount() !== 1) { $this->failedLogin($pdo,$key,'external'); return ['rejected'=>true]; }
-            $session=$this->sessions->issue($pdo,$user,$mfaCode,$this->appKey(),$binding['id']);
+            $session=$this->sessions->issue($pdo,$user,$mfaCode,$this->appKey(),$binding['id'],$identity->providerSessionId,$identity->issuedAt);
             if ($session === null) {
                 // A failed *local* MFA challenge must not burn the already verified
                 // external identity proof: the browser-bound pending challenge can retry.
@@ -328,6 +328,35 @@ SQL);
             'expires_at' => $r['expires_at'], 'current' => $r['id'] === $principal['id'],
             'auth_method' => $r['auth_method'], 'authenticated_at' => $r['authenticated_at'], 'mfa_verified' => self::dbBool($r['mfa_verified']), 'auth_level' => self::dbBool($r['mfa_verified']) ? 'mfa' : 'single_factor',
         ], $rows);
+    }
+
+    /** Revoke every other browser session (local and external), keeping the current
+     * credential live. When MFA is enabled, require a fresh single-use local code.
+     * CSRF and same-origin checks are enforced by the controller.
+     */
+    public function revokeOtherSessions(array $principal, ?string $mfaCode): int
+    {
+        $this->onlySession($principal);
+        $this->assertInstalled();
+        if ($this->rateLimiter !== null) {
+            $allowed=$this->database->transaction(fn(PDO $pdo):bool => $this->rateLimiter->hit(
+                $pdo,'auth.sessions.revoke_others',$principal['user']['id'],8,900));
+            if (!$allowed) throw new HttpException(429,'Too many security confirmations.','rate_limited',['Retry-After'=>'900']);
+        }
+        return $this->database->transaction(function(PDO $pdo)use($principal,$mfaCode):int {
+            SessionService::assertLive($pdo,$principal);
+            $guard=$pdo->prepare('SELECT two_factor_enabled FROM users WHERE id=:user AND is_active FOR UPDATE');
+            $guard->execute(['user'=>$principal['user']['id']]);
+            if (self::dbBool($guard->fetchColumn()) && ($this->twoFactor===null
+                || !$this->twoFactor->verifyLogin($pdo,$principal['user']['id'],$mfaCode))) {
+                throw new HttpException(403,'A fresh local MFA code is required.','mfa_confirmation_required');
+            }
+            $stmt=$pdo->prepare('UPDATE auth_sessions SET revoked_at=clock_timestamp() WHERE user_id=:user AND id<>:current AND revoked_at IS NULL');
+            $stmt->execute(['user'=>$principal['user']['id'],'current'=>$principal['id']]);
+            $count=$stmt->rowCount();
+            $this->audit($pdo,$principal['user']['id'],'auth.sessions.revoked_others','success','session',$principal['id'],['count'=>$count]);
+            return $count;
+        });
     }
 
     /** @param array<string,mixed> $principal */

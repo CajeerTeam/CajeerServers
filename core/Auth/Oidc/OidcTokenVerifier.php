@@ -129,7 +129,61 @@ final class OidcTokenVerifier
             && ($candidate = trim($claims['name'])) !== '' && !preg_match('/[\x00-\x1f\x7f]/', $candidate)) {
             $name = $candidate;
         }
-        return new VerifiedExternalIdentity($issuer, $claims['sub'], hash('sha256', $jwt), $claims['iat'], $claims['exp'], $email, $name);
+        if (isset($claims['sid']) && (!is_string($claims['sid']) || $claims['sid'] === '' || strlen($claims['sid']) > 255
+            || preg_match('/[\x00-\x1f\x7f]/', $claims['sid']))) {
+            throw new RuntimeException('Invalid OIDC provider session identifier.');
+        }
+        return new VerifiedExternalIdentity($issuer, $claims['sub'], hash('sha256', $jwt), $claims['iat'], $claims['exp'], $email, $name, $claims['sid'] ?? null);
+    }
+
+    /** OpenID Connect Back-Channel Logout 1.0: signature and OIDC logout claims.
+     * A logout token must NOT be accepted as an ID token, or vice versa.
+     * @return array{issuer:string,subject:?string,sid:?string,jti_hash:string,expires:int,issued_at:int}
+     */
+    public function verifyLogoutToken(string $jwt, array $jwks, string $issuer, string $audience): array
+    {
+        if (strlen($jwt) > 32768 || substr_count($jwt, '.') !== 2) throw new RuntimeException('Invalid logout token.');
+        [$h,$p,$s]=explode('.', $jwt);
+        $header=self::json(self::decode($h));
+        $claims=self::json(self::decode($p));
+        if (($header['alg']??null)!=='RS256' || !is_string($header['kid']??null) || $header['kid']==='' || strlen($header['kid'])>256
+            || (isset($header['typ']) && !in_array($header['typ'],['JWT','jwt','logout+jwt'],true))
+            || isset($header['crit']) || isset($header['jwk']) || isset($header['jku']) || isset($header['x5u'])) {
+            throw new RuntimeException('Invalid back-channel JWT header.');
+        }
+        $keys=$jwks['keys']??null;
+        if (!is_array($keys) || count($keys)>50) throw new RuntimeException('Invalid JWKS.');
+        $matches=array_values(array_filter($keys,static fn($k):bool=>is_array($k)&&($k['kid']??null)===$header['kid']));
+        if (count($matches)!==1) throw new RuntimeException('Unknown signing key.');
+        $public=openssl_pkey_get_public(self::pem($matches[0]));
+        if ($public===false || openssl_verify($h.'.'.$p,self::decode($s),$public,OPENSSL_ALGO_SHA256)!==1)
+            throw new RuntimeException('Invalid back-channel JWT signature.');
+        $now=time(); $aud=$claims['aud']??null; $audiences=is_string($aud)?[$aud]:$aud;
+        $event='http://schemas.openid.net/event/backchannel-logout';
+        $events=$claims['events']??null;
+        // RFC 8417 OIDC event value must be an empty JSON object, not an array.
+        try { $typed=json_decode(self::decode($p),false,32,JSON_THROW_ON_ERROR); }
+        catch (\JsonException) { throw new RuntimeException('Invalid back-channel events.'); }
+        $typedEvents=$typed->events??null;
+        $eventValue=$typedEvents instanceof \stdClass ? ($typedEvents->{$event}??null) : null;
+        $subject=$claims['sub']??null; $sid=$claims['sid']??null;
+        if (($claims['iss']??null)!==$issuer || !is_array($audiences) || $audiences===[] || count($audiences)>10
+            || !in_array($audience,$audiences,true)
+            || (count($audiences)>1 && ($claims['azp']??null)!==$audience)
+            || (isset($claims['azp']) && $claims['azp']!==$audience)
+            || !is_int($claims['iat']??null) || $claims['iat']<$now-300 || $claims['iat']>$now+30
+            || (isset($claims['exp']) && (!is_int($claims['exp']) || $claims['exp']<=$now || $claims['exp']>$claims['iat']+3600))
+            || !is_string($claims['jti']??null) || $claims['jti']==='' || strlen($claims['jti'])>255
+            || !is_array($events) || count($events)!==1 || !array_key_exists($event,$events) || $events[$event]!==[]
+            || !($eventValue instanceof \stdClass) || get_object_vars($eventValue)!==[]
+            || array_key_exists('nonce',$claims)
+            || ($subject===null && $sid===null)
+            || ($subject!==null && (!is_string($subject) || $subject==='' || strlen($subject)>255 || preg_match('/[\x00-\x1f\x7f]/',$subject)))
+            || ($sid!==null && (!is_string($sid) || $sid==='' || strlen($sid)>255 || preg_match('/[\x00-\x1f\x7f]/',$sid)))) {
+            throw new RuntimeException('Invalid back-channel logout claims.');
+        }
+        return ['issuer'=>$issuer,'subject'=>$subject,'sid'=>$sid,
+            'jti_hash'=>hash('sha256',$claims['jti']),'expires'=>$now+600,'issued_at'=>$claims['iat']];
     }
 
     public static function b64(string $bytes): string { return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '='); }

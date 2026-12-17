@@ -30,5 +30,10 @@ export function useAuth() {
     await api.write('POST', '/auth/logout')
     user.value = null; permissions.value = []; ready.value = true
   }
-  return { user, permissions, can, ready, pending, refresh, signIn, signOut }
+  async function signOutSso(): Promise<string | null> {
+    const result = await api.write<{logout_url:string|null}>('POST','/auth/skif4er/logout',{})
+    user.value = null; permissions.value = []; ready.value = true
+    return result.logout_url
+  }
+  return { user, permissions, can, ready, pending, refresh, signIn, signOut, signOutSso }
 }

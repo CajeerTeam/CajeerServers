@@ -5,12 +5,12 @@ use Cajeer\Servers\Connector\{ConnectorContext,ConnectorTransportException,Endpo
 use Cajeer\Servers\Http\Exception\HttpException;
 $n=0;$ok=static function(bool $v,string $name)use(&$n):void{if(!$v)throw new RuntimeException('FAIL: '.$name);$n++;};
 $reject=static function(callable $f,string $category)use($ok):void{try{$f();}catch(ConnectorTransportException $e){$ok($e->category===$category,$category);return;}catch(HttpException $e){$ok($e->errorCode===$category,$category);return;}throw new RuntimeException('Expected '.$category);};
-$id='aabbccddeeff00112233445566778899';$pin=str_repeat('a',64);
+$id='aabbccddeeff00112236445566778899';$pin=str_repeat('a',64);
 $ssh=['primary_pin'=>$pin,'identity_hash'=>hash('sha256','ssh:'.$id),'key_type'=>'ssh-ed25519'];
 $win=['primary_pin'=>$pin,'identity_hash'=>hash('sha256','winrm:'.$id)];
 $snmp=['engine_id'=>'80001f8804aabbcc','object_id'=>'.1.3.6.1.4.1.8072.3.2.10'];
 $ok(OsNetworkProfile::normalize('ssh',array_replace($ssh,['primary_pin'=>strtoupper($pin)]))===$ssh,'canonical pin');
-OsNetworkProfile::verifyHost('winrm',$win,'AABBCCDD-EEFF-0011-2233-445566778899');$ok(true,'GUID normalization');
+OsNetworkProfile::verifyHost('winrm',$win,'AABBCCDD-EEFF-0011-2236-445566778899');$ok(true,'GUID normalization');
 OsNetworkProfile::verifyHost('ssh',$ssh,$id);$ok(true,'machine identity');
 $reject(fn()=>OsNetworkProfile::verifyHost('ssh',$ssh,'11111111111111111111111111111111'),'connector_trust_failed');
 $reject(fn()=>OsNetworkProfile::verifyHost('ssh',$ssh,[]),'connector_trust_failed');

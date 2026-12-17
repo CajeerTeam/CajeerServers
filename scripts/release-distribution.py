@@ -50,7 +50,7 @@ def bundle(directory, expected_id):
     identity = hashlib.sha256(raw).hexdigest()
     if not candidate.HEX.fullmatch(expected_id) or identity != expected_id:
         raise ValueError('Candidate identity differs from the trusted ID')
-    if data.get('format') != 1 or data.get('version') not in ('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5') or not isinstance(data.get('files'), dict):
+    if data.get('format') != 1 or data.get('version') not in ('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.6') or not isinstance(data.get('files'), dict):
         raise ValueError('Expected a supported 1.0.x candidate')
     if not set(candidate.INPUTS) <= data['files'].keys():
         raise ValueError('Candidate lacks reviewed inputs')

@@ -38,7 +38,7 @@ final class SkiF4erLoginService
         $context = json_encode([
             'issuer'=>$proof->issuer, 'subject'=>$proof->subject, 'digest'=>$proof->assertionDigest,
             'issued'=>$proof->issuedAt, 'expires'=>$proof->expiresAt,
-            'email'=>$proof->verifiedEmail, 'name'=>$proof->displayName,
+            'email'=>$proof->verifiedEmail, 'name'=>$proof->displayName, 'sid'=>$proof->providerSessionId,
         ], JSON_THROW_ON_ERROR);
         $sealed = base64_encode($this->secretBox->seal($context, 'oidc-mfa:' . $ticket));
         $ttl = min(180, $proof->exchangeExpiresAt() - time());
@@ -78,6 +78,7 @@ SQL);
                 (string)($context['issuer']??''),(string)($context['subject']??''),
                 (string)($context['digest']??''),(int)($context['issued']??0),(int)($context['expires']??0),
                 is_string($context['email']??null)?$context['email']:null, is_string($context['name']??null)?$context['name']:null,
+                is_string($context['sid']??null)?$context['sid']:null,
             );
             if (!$proof->isFresh(time())) {
                 $pdo->prepare('DELETE FROM auth_oidc_pending_mfa WHERE ticket_digest=:digest')

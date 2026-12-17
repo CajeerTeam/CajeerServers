@@ -1,5 +1,13 @@
 ## [1.0.5] — 2026-12-17 — SkiF4er ID Account Linking & Registration
 
+## [1.0.6] — MFA, Sessions & SSO
+- Signed OIDC back-channel logout (RS256, issuer/audience/events/jti) with PostgreSQL replay defense.
+- Provider `sid` binding for session-targeted revocation, SHA-256 at rest, and callback/logout race protection.
+- Local session revocation from user settings including fresh TOTP/recovery code when MFA is enabled.
+- Optional RP-initiated logout using pinned discovery metadata and explicitly configured same-origin return URI; local logout remains independent of IdP availability.
+- Release and migration validation updated for `0069_sso_sessions_logout.sql`; previous migrations unchanged.
+
+
 - Implement self-service OIDC linking with CSRF, password/MFA reauthentication, session and browser binding, one-use callback and audited binding by issuer + subject only.
 - Implement secure account unlink: revoke linked external sessions using foreign-key cascade, keep existing password sessions. Only password-backed users can self-unlink.
 - Add opt-in OIDC registration from signed `email_verified=true` claims: no auto-merge, no roles, no workspaces, NULL local password, isolated registration collisions.

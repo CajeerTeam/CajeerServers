@@ -63,7 +63,36 @@ final class SkiF4erProvider
         $keys = $this->keys();
         return ['issuer'=>$metadata['issuer'], 'authorization_endpoint'=>$metadata['authorization_endpoint'],
             'token_endpoint'=>$metadata['token_endpoint'], 'jwks_keys'=>count($keys['keys']),
-            'code_flow'=>true, 'pkce'=>'S256', 'id_token_algorithm'=>'RS256'];
+            'code_flow'=>true, 'pkce'=>'S256', 'id_token_algorithm'=>'RS256',
+            'backchannel_logout_supported'=>($metadata['backchannel_logout_supported']??false)===true,
+            'rp_initiated_logout_supported'=>isset($metadata['end_session_endpoint'])];
+    }
+
+    /** Reject unadvertised logout capabilities; never follow an arbitrary logout URL. */
+    public function endSessionUrl(): ?string
+    {
+        if ($this->config->postLogoutRedirectUri==='') return null;
+        $data=$this->metadata();
+        $url=$data['end_session_endpoint']??null;
+        if (!is_string($url)) return null;
+        SkiF4erConfig::assertHttps($url);
+        if (!SkiF4erConfig::sameOrigin($url,$this->config->issuer))
+            throw new RuntimeException('Unsafe OIDC end-session endpoint.');
+        return $url . '?' . http_build_query(['client_id'=>$this->config->clientId,
+            'post_logout_redirect_uri'=>$this->config->postLogoutRedirectUri], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /** Verified back-channel logout event, no HTTP bearer tokens or frontend claims trusted. */
+    public function verifyBackchannelLogout(string $jwt): array
+    {
+        if (($this->metadata()['backchannel_logout_supported']??false)!==true)
+            throw new RuntimeException('OIDC provider does not advertise back-channel logout.');
+        $verify=new OidcTokenVerifier();
+        try {
+            return $verify->verifyLogoutToken($jwt,$this->keys(),$this->config->issuer,$this->config->clientId);
+        } catch (RuntimeException) {
+            return $verify->verifyLogoutToken($jwt,$this->keys(true),$this->config->issuer,$this->config->clientId);
+        }
     }
 
     public function authorizationUrl(string $state, string $nonce, string $challenge): string

@@ -186,6 +186,6 @@ class PatchDistributionTests(DistributionTests):
             r.accepted(self.directory, self.identity, self.public)
 
 class AuthenticationCoreDistributionTests(PatchDistributionTests):
-    VERSION = '1.0.5'
+    VERSION = '1.0.6'
 
 if __name__ == '__main__': unittest.main(verbosity=2)

@@ -6,7 +6,7 @@ use Cajeer\Servers\Collector\CollectorRegistry;
 use Cajeer\Servers\Integration\ConnectorRegistry;
 use Cajeer\Servers\Http\Exception\HttpException;
 $n=0;$ok=static function(bool $v,string $label)use(&$n){if(!$v)throw new RuntimeException('FAIL '.$label);$n++;};
-$id='aabbccdd-eeff-0011-2233-445566778899';
+$id='aabbccdd-eeff-0011-2236-445566778899';
 $wrap=static fn(string $scope,array $sections)=>['scope'=>$scope,'identity'=>$id,'sections'=>$sections];
 $normalize=static fn(array $d)=>WindowsDiscovery::normalize($d,$d['scope']);
 $reject=static function(array $d)use($normalize,$ok){try{$normalize($d);}catch(ConnectorTransportException $e){$ok($e->category==='connector_protocol_error','rejected malformed probe');return;}throw new RuntimeException('accepted invalid probe');};

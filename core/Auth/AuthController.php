@@ -69,6 +69,14 @@ final class AuthController
         return $current ? $response->withHeader('Set-Cookie', $this->auth->cookie()->clear()) : $response;
     }
 
+    public function revokeOtherSessions(HttpRequest $request): HttpResponse
+    {
+        $principal=$this->auth->authenticate($request,sessionOnly:true);
+        $this->auth->requireCsrf($request,$principal);
+        $input=$request->attribute('json');
+        return HttpResponse::json(['revoked'=>$this->auth->revokeOtherSessions($principal,$input['mfa_code']??null)]);
+    }
+
     public function tokens(HttpRequest $request): HttpResponse
     {
         $principal = $this->auth->authenticate($request, ['tokens:read']);
