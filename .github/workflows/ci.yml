@@ -154,6 +154,11 @@ jobs:
           source scripts/ci-test-results.sh
           ci_test php tests/database-postgres-integration.php
           ci_test php tests/auth-postgres-integration.php
+          ci_test php tests/skif4er-login-postgres-integration.php
+          ci_test php tests/skif4er-accounts-postgres-integration.php
+          ci_test php tests/skif4er-sso-postgres-integration.php
+          ci_test php tests/skif4er-identity-admin-postgres-integration.php
+          ci_test python3 tests/skif4er-oidc-full-postgres.py
           ci_test php tests/security-postgres-integration.php
           ci_test php tests/infrastructure-postgres-integration.php
           ci_test php tests/admin-postgres-integration.php

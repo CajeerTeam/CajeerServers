@@ -2,7 +2,7 @@ import process from 'node:process'
 import {readFileSync} from 'node:fs'
 
 /** Fail closed before browser tests can modify an infrastructure inventory. */
-const required=['E2E_BASE_URL','E2E_ADMIN_EMAIL','E2E_ADMIN_PASSWORD','E2E_ALLOW_WRITES','E2E_ISOLATED_STAGING','E2E_ADMIN_TOTP_SECRET','E2E_CONNECTOR_UI','E2E_VAULT_BINDINGS','E2E_TRANSFER_WRITABLE','E2E_HISTORY_WRITABLE','E2E_VAULT_UI','E2E_EXPECT_WORKER']
+const required=['E2E_BASE_URL','E2E_ADMIN_EMAIL','E2E_ADMIN_PASSWORD','E2E_ALLOW_WRITES','E2E_ISOLATED_STAGING','E2E_ADMIN_TOTP_SECRET','E2E_CONNECTOR_UI','E2E_VAULT_BINDINGS','E2E_TRANSFER_WRITABLE','E2E_HISTORY_WRITABLE','E2E_VAULT_UI','E2E_EXPECT_WORKER','E2E_SKIF4ER_PROVIDER_ORIGIN','E2E_SKIF4ER_USER','E2E_SKIF4ER_PASSWORD','E2E_SKIF4ER_USERNAME_SELECTOR','E2E_SKIF4ER_PASSWORD_SELECTOR','E2E_SKIF4ER_SUBMIT_SELECTOR','E2E_SKIF4ER_EXPECTED_EMAIL','E2E_SKIF4ER_LOCAL_TOTP_SECRET']
 const missing=required.filter(key=>!process.env[key])
 if (missing.length) {console.error(`Missing required E2E variables: ${missing.join(', ')}`);process.exit(2)}
 if (process.env.E2E_ALLOW_WRITES!=='1'||process.env.E2E_ISOLATED_STAGING!=='1') {
@@ -29,6 +29,16 @@ if(process.env.E2E_CONNECTOR_UI==='1') {
   if(!process.env.E2E_ADMIN_TOTP_SECRET||!host||!(/^[a-f0-9]{64}$/.test(process.env.E2E_CONNECTOR_FIXTURE_PIN||''))||!Number.isInteger(port)||port<1||port>65535) {
     console.error('Connector E2E requires isolated fixture host/port, certificate SHA-256 pin and dedicated admin TOTP seed.');process.exit(2)
   }
+}
+let idp
+try {idp=new URL(process.env.E2E_SKIF4ER_PROVIDER_ORIGIN)}
+catch {console.error('Invalid live SkiF4er provider origin');process.exit(2)}
+if(idp.protocol!=='https:' || idp.pathname!=='/' || idp.search || idp.hash || idp.username || idp.password || idp.origin===url.origin
+  || ['localhost','127.0.0.1'].includes(idp.hostname) || /\.(?:test|invalid|example|localhost)$/.test(idp.hostname)) {
+  console.error('Interactive OIDC E2E requires a distinct real HTTPS provider, not a local fixture');process.exit(2)
+}
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(process.env.E2E_SKIF4ER_EXPECTED_EMAIL)){
+  console.error('Interactive OIDC E2E requires a dedicated linked user email');process.exit(2)
 }
 if(process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0'){console.error('TLS verification cannot be disabled.');process.exit(2)}
 try {

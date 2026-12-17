@@ -4,6 +4,10 @@ import {setTimeout as delay} from 'node:timers/promises'
 export async function freshAdminTotp():Promise<string> {
   const seed=process.env.E2E_ADMIN_TOTP_SECRET
   if(!seed)return process.env.E2E_ADMIN_MFA||''
+  return freshTotp(seed)
+}
+
+export async function freshTotp(seed:string):Promise<string> {
   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,buffer=0;const bytes:number[]=[]
   for(const c of seed.toUpperCase().replace(/[\s=]/g,'')){const n=alphabet.indexOf(c);if(n<0)throw new Error('Invalid E2E TOTP seed');buffer=(buffer<<5)|n;bits+=5;if(bits>=8){bits-=8;bytes.push((buffer>>>bits)&255)}}
   if(bytes.length<10)throw new Error('Invalid E2E TOTP seed')

@@ -16,6 +16,7 @@ export const requiredSuites = Object.freeze({
   "ipam.spec.ts": 1,
   "os-network-admin.spec.ts": 1,
   "proxmox-admin.spec.ts": 1,
+  "skif4er-login.spec.ts": 1,
   "topology.spec.ts": 1,
   "transfer.spec.ts": 1,
   "vault-ui.spec.ts": 3,

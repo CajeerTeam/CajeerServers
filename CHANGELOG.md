@@ -1,3 +1,11 @@
+## 1.0.9 — Full Auth Integration & Release Candidate
+
+- Execute complete HTTPS/OIDC RSA+PKCE authorization and PostgreSQL session journey against disposable PG17/18 with real TLS socket; reject browser-state, nonce, PKCE and replay attacks.
+- Include all five SkiF4er PostgreSQL integration scenarios in CI, with isolated test databases; do not report skipped integration checks as successes.
+- Gate strict acceptance on live deployed SkiF4er ID HTTPS discovery/JWKS with pinned issuer and on full browser SSO login, local MFA, session source and logout checks.
+- Require real provider staging credentials, per-provider selectors and first-pass Playwright results; reject missing/skipped tests in signed candidate evidence.
+- Support offline upgrade 1.0.8 -> 1.0.9, preserve 70 SQL migrations and existing accounts/sessions. Production acceptance and signed stable promotion are NOT claimed.
+
 ## 1.0.8 — Security & Recovery
 
 - OIDC network requests now resolve and pin DNS endpoints to the validated IP used for the TLS connection, rejecting private/reserved destinations and unexpected redirects. Public HTTPS discovery/JWKS/token exchange remains functional; explicit localhost fixture exception is local-only and CA-pinned.

@@ -683,3 +683,17 @@ Roadmap основан на SemVer, LTS и security-release модели. При
 - [ ] Реальный PostgreSQL и SkiF4er ID интеграционный E2E, production build, негативные security тесты, 72h soak.
 
 См. [Account Linking & Registration 1.0.5](docs/SkiF4er-Account-Linking-Registration-1.0.5.md).
+
+
+## 1.0.9 — Full Auth Integration & Release Candidate (code complete; external acceptance pending)
+
+- [x] Disposable PostgreSQL 17/18 + HTTPS RSA/JWKS/PKCE full login/session test.
+- [x] Authentication, account, MFA, SSO and administration PostgreSQL CI matrix.
+- [x] Fail-closed live deployed SkiF4er ID readiness and browser/MFA staging acceptance.
+- [x] Signed candidate verification requires these mandatory tests in per-step evidence.
+- [x] Offline upgrade 1.0.8 to 1.0.9; all 70 SQL migrations unchanged.
+- [ ] Execute real PostgreSQL/Redis, actual SkiF4er ID test account login and logout, Nuxt production, full browser E2E and capacity acceptance on staging.
+- [ ] Conduct backup/restore DR and 72-hour soak for a specific signed candidate.
+- [ ] Promote 1.1.0 to stable only after independently reviewed acceptance evidence.
+
+See `docs/SkiF4er-Full-Auth-Acceptance-1.0.9.md`.

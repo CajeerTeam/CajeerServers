@@ -95,6 +95,7 @@ $run('SkiF4er ID account linking and provisioning regressions', [PHP_BINARY,'tes
 $run('SkiF4er signed back-channel logout and session protections', [PHP_BINARY,'tests/skif4er-sso-smoke.php'], $root);
 $run('SkiF4er security and offline recovery regressions', [PHP_BINARY,'tests/skif4er-security-recovery-smoke.php'], $root);
 $run('SkiF4er identity administration policy and RBAC', [PHP_BINARY,'tests/skif4er-identity-admin-smoke.php'], $root);
+$run('SkiF4er auth acceptance gate regressions', ['python3','tests/skif4er-acceptance-smoke.py'], $root);
 $run('Sealed candidate regressions', ['python3','tests/candidate-release-test.py'], $root);
 $run('Stable distribution signature and installation regressions', ['python3','tests/release-distribution-test.py'], $root);
 $run('Portable production output regressions', ['python3','tests/normalize-release-output-test.py'], $root);
@@ -172,6 +173,7 @@ if ($strict) {
         $run('SkiF4er real PostgreSQL link, unlink and registration integration', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-accounts-postgres-integration.php'], $root);
         $run('SkiF4er real PostgreSQL SSO session revoke and race protection', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-sso-postgres-integration.php'], $root);
         $run('SkiF4er real PostgreSQL identity administration and policy enforcement', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-identity-admin-postgres-integration.php'], $root);
+        $run('SkiF4er signed HTTPS PKCE complete PostgreSQL journey', ['bash','scripts/acceptance-postgres.sh','python3','tests/skif4er-oidc-full-postgres.py'], $root, null, 600);
         $run('PostgreSQL install / upgrade / recovery', [PHP_BINARY, 'tests/upgrade-postgres-integration.php'], $root, null, 600);
         $run('Full platform HTTP / PostgreSQL / TLS / DR journey', ['python3','tests/platform-http-e2e.py'], $root, null, 900);
         $installerDb = getenv('CAJEER_INSTALL_PG_TEST_DATABASE') ?: '';
@@ -202,6 +204,9 @@ if ($strict) {
         $run('Sealed deployment release gate', [PHP_BINARY, 'bin/cajeer', 'release:check', '--strict'], $deployment, $runtimeEnv, 600);
         $run('Sealed Nuxt SSR bundle', ['node', 'scripts/smoke-admin-build.mjs', $deployment.'/admin/.output'], $root, null, 120);
     }
+    // Do not call a local fake provider 'production acceptance': the sealed deployment
+    // must reach the operator-pinned real SkiF4er issuer over verified HTTPS.
+    $run('SkiF4er live deployed provider discovery and keys', [PHP_BINARY,'scripts/verify-skif4er-live.php', $deployment ?? $root], $root, null, 120);
     if (!getenv('CAJEER_SMOKE_URL')) {
         fwrite(STDERR, "FAIL: strict verification requires CAJEER_SMOKE_URL to test a real HTTP deployment.\n"); $failures++;
     } else {
