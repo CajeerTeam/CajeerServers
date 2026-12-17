@@ -69,7 +69,7 @@ final class AuthenticationService
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
             static $dummyHash = null;
             $dummyHash ??= password_hash('dummy-nonexistent-user-password', PASSWORD_ARGON2ID);
-            $valid = password_verify($password, is_array($user) ? (string) $user['password_hash'] : $dummyHash);
+            $valid = password_verify($password, is_array($user) && is_string($user['password_hash']) ? $user['password_hash'] : $dummyHash);
             $session = $valid && is_array($user) ? $this->sessions->issue($pdo, $user, $mfaCode, $this->appKey()) : null;
             if ($session === null) {
                 $this->failedLogin($pdo, $key, 'password');

@@ -74,7 +74,7 @@ final class SkiF4erProvider
         $url = $this->metadata()['authorization_endpoint'];
         return $url . '?' . http_build_query([
             'response_type'=>'code', 'client_id'=>$this->config->clientId,
-            'redirect_uri'=>$this->config->redirectUri, 'scope'=>'openid',
+            'redirect_uri'=>$this->config->redirectUri, 'scope'=>'openid email profile',
             'state'=>$state, 'nonce'=>$nonce, 'code_challenge'=>$challenge,
             'code_challenge_method'=>'S256',
         ], '', '&', PHP_QUERY_RFC3986);

@@ -91,6 +91,7 @@ foreach (['runtime', 'http', 'database', 'installer', 'upgrade', 'auth', 'securi
 $run('SkiF4er ID cryptographic verification', [PHP_BINARY,'tests/skif4er-oidc-smoke.php'], $root);
 $run('SkiF4er ID live local TLS/OIDC integration', ['python3','tests/skif4er-oidc-https-integration.py'], $root);
 $run('SkiF4er ID browser login security regressions', [PHP_BINARY,'tests/skif4er-login-smoke.php'], $root);
+$run('SkiF4er ID account linking and provisioning regressions', [PHP_BINARY,'tests/skif4er-accounts-smoke.php'], $root);
 $run('Sealed candidate regressions', ['python3','tests/candidate-release-test.py'], $root);
 $run('Stable distribution signature and installation regressions', ['python3','tests/release-distribution-test.py'], $root);
 $run('Portable production output regressions', ['python3','tests/normalize-release-output-test.py'], $root);
@@ -165,6 +166,7 @@ if ($strict) {
         // Strict acceptance must exercise the declared capacity profile, not the tiny CI fixture.
         $run('PostgreSQL capacity acceptance', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'scripts/benchmark-postgres.php', '--assets=100000', '--targets=1000', '--samples=1000000', '--events=100000', '--clients=50', '--iterations=100', '--p95-ms=500'], $root, null, 3600);
         $run('SkiF4er browser login real PostgreSQL MFA and session integration', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-login-postgres-integration.php'], $root);
+        $run('SkiF4er real PostgreSQL link, unlink and registration integration', ['bash','scripts/acceptance-postgres.sh',PHP_BINARY, 'tests/skif4er-accounts-postgres-integration.php'], $root);
         $run('PostgreSQL install / upgrade / recovery', [PHP_BINARY, 'tests/upgrade-postgres-integration.php'], $root, null, 600);
         $run('Full platform HTTP / PostgreSQL / TLS / DR journey', ['python3','tests/platform-http-e2e.py'], $root, null, 900);
         $installerDb = getenv('CAJEER_INSTALL_PG_TEST_DATABASE') ?: '';

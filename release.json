@@ -1,6 +1,6 @@
 {
   "name": "CajeerServers",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "channel": "development",
   "language": "ru",
   "php": ">=8.4",

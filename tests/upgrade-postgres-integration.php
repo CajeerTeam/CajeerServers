@@ -31,13 +31,13 @@ try {
         foreach(['config','routes','migrations/pgsql'] as $d)foreach(glob($source.'/'.$d.'/*') as $f)if(is_file($f))copy($f,$root.'/'.$d.'/'.basename($f));
         copy($source.'/.env.example',$root.'/.env.example');
     }
-    unlink($old.'/migrations/pgsql/0067_skif4er_browser_login.sql');
+    unlink($old.'/migrations/pgsql/0068_skif4er_accounts.sql');
     file_put_contents($old.'/VERSION',"1.0.3\n"); copy($source.'/VERSION',$new.'/VERSION');
     // Rehearse the 1.0.3 schema: all sixty-six historical SQL files are unchanged.
     $installer=new InstallService($old);
     $input=['APP_ENV'=>'local','APP_URL'=>'http://127.0.0.1:8080','APP_KEY'=>'','DB_CONNECTION'=>'pgsql','DB_HOST'=>$host,'DB_PORT'=>$port,'DB_DATABASE'=>$fromDb,'DB_USERNAME'=>$user,'DB_PASSWORD'=>$pass,'DB_SSLMODE'=>$ssl,'DB_SSLROOTCERT'=>'','admin_email'=>'upgrade@example.invalid','admin_name'=>'Upgrade Test','admin_password'=>'Upgrade test private administrator password'];
     $result=$installer->install($input);
-    $assert($result['installed']&&count($result['migrations'])===66,'clean install all sixty-six migrations');
+    $assert($result['installed']&&count($result['migrations'])===67,'clean install all sixty-seven migrations');
     $oldId=$installer->state()->record()['installation_id'];
     copy($old.'/.env',$new.'/.env');chmod($new.'/.env',0600);
     copy($old.'/storage/app/installed.json',$new.'/storage/app/installed.json');chmod($new.'/storage/app/installed.json',0600);
@@ -66,7 +66,7 @@ try {
     $oldSql=$old.'/migrations/pgsql/0060_network_configuration_backup.sql';$sql=file_get_contents($oldSql);file_put_contents($oldSql,$sql."\n-- altered\n");
     $reject(fn()=>$upgrade->run($old,$archive,$key),'source migration checksum drift rejected');file_put_contents($oldSql,$sql);
     $assert(!file_exists($archive)&&$upgrade->status()['upgrade']===null,'no side effects before verified source');
-    // Seed a prior completed journal and a valid delegation; 1.0.4 must preserve it.
+    // Seed a prior completed journal and a valid delegation; 1.0.5 must preserve it.
     $prior=['phase'=>'complete','from'=>'1.0.2','to'=>'1.0.3','installation_id'=>$oldId,'database'=>$fromDb,'upgrade_id'=>bin2hex(random_bytes(16))];
     file_put_contents($new.'/storage/app/upgrade.json',json_encode($prior));chmod($new.'/storage/app/upgrade.json',0600);
     $grant=$pdo->query("INSERT INTO connector_service_grants(workspace_id,target_id,actor_id,asset_id,credential_id,purpose,target_version,credential_version,operation,expires_at) SELECT gen_random_uuid(),gen_random_uuid(),id,gen_random_uuid(),gen_random_uuid(),'ssh',1,1,'inspect',now()+interval '1 hour' FROM users WHERE email='upgrade@example.invalid' RETURNING id")->fetchColumn();
@@ -87,7 +87,7 @@ try {
     $app=(new Application($new))->boot();$upgrade=new UpgradeService($app);$result=$upgrade->run($old,$archive,$key);
     $assert($result['upgrade']['phase']==='complete'&&$result['maintenance'],'resume completed without reopening');
     $assert($result['upgrade']['backup_sha256']===$journal['backup_sha256'],'resume reused exact archive');
-    $assert((new InstallState($new))->record()['version']==='1.0.4','successful verification advances marker');
+    $assert((new InstallState($new))->record()['version']==='1.0.5','successful verification advances marker');
     $assert((new InstallState($new))->record()['installation_id']===$oldId,'installation identity preserved');
     $assert($pdo->query("SELECT password_hash FROM users WHERE email='upgrade@example.invalid'")->fetchColumn()===$hash,'existing user unchanged');
     $assert((bool)$pdo->query("SELECT to_regclass('auth_oidc_transactions') IS NOT NULL")->fetchColumn(),'OIDC transaction storage migrated');

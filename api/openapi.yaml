@@ -1,8 +1,8 @@
 openapi: 3.1.1
 info:
   title: CajeerServers REST API
-  version: 1.0.4
-  description: 'CajeerServers 1.0.4: infrastructure inventory, credentials, connectors, collection and operations.'
+  version: 1.0.5
+  description: 'CajeerServers 1.0.5: infrastructure inventory, credentials, connectors, collection and operations.'
 servers:
 - url: /api/v1
 security: []
@@ -199,9 +199,64 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [enabled]
+                required: [enabled, registration_enabled]
                 properties:
                   enabled: { type: boolean }
+                  registration_enabled: { type: boolean }
+  /auth/skif4er/identities:
+    get:
+      operationId: skiF4erIdentities
+      summary: Получить связанные внешние идентичности текущей сессии
+      responses:
+        '200':
+          description: Связанные issuer/subject и время создания, без токенов провайдера
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/skif4er/link/start:
+    post:
+      operationId: skiF4erLinkStart
+      summary: Начать защищённую самостоятельную привязку SkiF4er ID
+      description: Требуется действующая браузерная сессия, CSRF, повторный локальный пароль и локальная MFA при её включении. Возвращает authorization_url и две одноразовые HttpOnly cookie; на callback привязка выполняется по issuer+sub, не по email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: { type: string, minLength: 1, maxLength: 1024 }
+                mfa_code: { type: string, minLength: 6, maxLength: 64 }
+      responses:
+        '200': { description: Browser-bound OIDC authorization URL and cookies }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/skif4er/identities/{id}/unlink:
+    post:
+      operationId: skiF4erUnlink
+      summary: Отвязать подтверждённую внешнюю идентичность
+      description: Требуются session, CSRF, повторный локальный пароль и MFA (если включена). Связанные сессии отзываются каскадно; passwordless пользователь не может отвязать последний метод входа.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: { type: string, minLength: 1, maxLength: 1024 }
+                mfa_code: { type: string, minLength: 6, maxLength: 64 }
+      responses:
+        '204': { description: Связь удалена, её сессии завершены }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Идентичность не найдена }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/skif4er/start:
     get:
       operationId: skiF4erBegin
@@ -220,7 +275,7 @@ paths:
     get:
       operationId: skiF4erCallback
       summary: OIDC callback с проверкой state, browser binding, токенов и локальной учётной записи
-      description: Одноразовый state погашается до HTTPS code exchange; внешние токены не выдаются браузеру. Нет регистрации или привязки по совпадению email.
+      description: Одноразовый state погашается до HTTPS code exchange; внешние токены не выдаются браузеру. Привязка выполняется только по issuer+sub, регистрация — только для нового email_verified=true и при явной политике; сопоставления по email нет.
       security: []
       parameters:
         - in: query

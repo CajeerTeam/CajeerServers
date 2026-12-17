@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Cajeer\Servers\Auth\AuthController;
 use Cajeer\Servers\Auth\Oidc\SkiF4erLoginController;
+use Cajeer\Servers\Auth\Oidc\SkiF4erAccountController;
 use Cajeer\Servers\Config\EnvironmentLoader;
 use Cajeer\Servers\Http\Exception\HttpException;
 use Cajeer\Servers\Api\Controller\AdminController;
@@ -77,6 +78,20 @@ return static function (Router $router, ServiceContainer $container): void {
                 'additionalProperties'=>false,
             ]);
             $auth->post('/skif4er/cancel', static fn (HttpRequest $r): HttpResponse => $oidc()->cancel($r), ['additionalProperties'=>false]);
+            // Listing and unlinking remain available while the IdP is disabled.
+            // Only starting a new link needs an enabled provider.
+            $accounts=static fn():SkiF4erAccountController=>$container->get(SkiF4erAccountController::class);
+            $auth->get('/skif4er/identities',static fn(HttpRequest $r):HttpResponse=>$accounts()->identities($r));
+            $auth->post('/skif4er/link/start',static fn(HttpRequest $r):HttpResponse=>$accounts()->beginLink($r),[
+                'required'=>['password'],'properties'=>[
+                    'password'=>['type'=>'string','minLength'=>1,'maxLength'=>1024],
+                    'mfa_code'=>['type'=>'string','minLength'=>6,'maxLength'=>64]],'additionalProperties'=>false,
+            ]);
+            $auth->post('/skif4er/identities/{id}/unlink',static fn(HttpRequest $r):HttpResponse=>$accounts()->unlink($r),[
+                'required'=>['password'],'properties'=>[
+                    'password'=>['type'=>'string','minLength'=>1,'maxLength'=>1024],
+                    'mfa_code'=>['type'=>'string','minLength'=>6,'maxLength'=>64]],'additionalProperties'=>false,
+            ]);
             $handler = static fn (): AuthController => $container->get(AuthController::class);
             $auth->post('/login', static fn (HttpRequest $r): HttpResponse => $handler()->login($r), [
                 'required' => ['email', 'password'],

@@ -45,7 +45,7 @@ SQL);
                 'issuer'=>$this->provider->config->issuer,'sealed'=>base64_encode($cipher)]);
         });
         return ['authorization_url'=>$url,'state_cookie'=>self::COOKIE.'='.$browser.'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=300',
-            'expires_in'=>self::STATE_TTL];
+            'expires_in'=>self::STATE_TTL, 'state_digest'=>hash('sha256', $state)];
     }
 
     /** Browser cookie is taken from the callback Cookie header, NEVER from query/body. */

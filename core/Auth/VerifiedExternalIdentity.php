@@ -15,6 +15,8 @@ final readonly class VerifiedExternalIdentity
         public string $assertionDigest,
         public int $issuedAt,
         public int $expiresAt,
+        public ?string $verifiedEmail = null,
+        public ?string $displayName = null,
     ) {
         $url = parse_url($issuer);
         if (strlen($issuer) > 2048 || !is_array($url) || ($url['scheme'] ?? '') !== 'https'
@@ -22,7 +24,9 @@ final readonly class VerifiedExternalIdentity
             || isset($url['query']) || isset($url['fragment']) || preg_match('/[\x00-\x20\x7f]/', $issuer)
             || $subject === '' || strlen($subject) > 255 || preg_match('/[\x00-\x1f\x7f]/', $subject)
             || preg_match('/^[a-f0-9]{64}$/D', $assertionDigest) !== 1
-            || $issuedAt <= 0 || $expiresAt <= $issuedAt) {
+            || $issuedAt <= 0 || $expiresAt <= $issuedAt
+            || ($verifiedEmail !== null && (!filter_var($verifiedEmail, FILTER_VALIDATE_EMAIL) || strlen($verifiedEmail) > 255 || strtolower($verifiedEmail) !== $verifiedEmail))
+            || ($displayName !== null && (strlen($displayName) > 255 || trim($displayName) === '' || preg_match('/[\x00-\x1f\x7f]/', $displayName)))) {
             throw new \InvalidArgumentException('Invalid verified external identity.');
         }
     }

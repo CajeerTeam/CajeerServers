@@ -381,7 +381,7 @@ def soak(check, seconds, interval, clock=time.monotonic, sleep=time.sleep):
 STRICT_REQUIRED = frozenset((
     'PHP lint',
     'SkiF4er ID cryptographic verification', 'SkiF4er ID live local TLS/OIDC integration',
-    'SkiF4er ID browser login security regressions',
+    'SkiF4er ID browser login security regressions', 'SkiF4er ID account linking and provisioning regressions',
     'runtime smoke', 'http smoke', 'database smoke', 'installer smoke', 'upgrade smoke', 'auth smoke',
     'security smoke', 'security-hardening smoke', 'infrastructure smoke', 'runtime-reliability smoke',
     'performance smoke', 'observability smoke', 'admin smoke', 'release smoke',
@@ -423,7 +423,7 @@ STRICT_REQUIRED = frozenset((
     'SSH and WinRM protocol integration', 'VMmanager HTTPS + PostgreSQL integration',
     'VMmanager power PostgreSQL integration', 'SNMP discovery PostgreSQL / native SNMP integration',
     'Windows and Linux discovery PostgreSQL / WinRM and SSH integration',
-    'PBS PostgreSQL / HTTPS integration', 'SkiF4er browser login real PostgreSQL MFA and session integration',
+    'PBS PostgreSQL / HTTPS integration', 'SkiF4er browser login real PostgreSQL MFA and session integration', 'SkiF4er real PostgreSQL link, unlink and registration integration',
     'PostgreSQL capacity acceptance',
     'PostgreSQL install / upgrade / recovery', 'Full platform HTTP / PostgreSQL / TLS / DR journey',
     'PostgreSQL installer', 'Redis integration', 'Composer lock consistency', 'PHPUnit', 'Nuxt typecheck',

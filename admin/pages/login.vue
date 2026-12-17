@@ -9,11 +9,12 @@ const mfa = ref('')
 const busy = ref(false)
 const error = ref('')
 const skif4erEnabled = ref(false)
+const skif4erRegistration = ref(false)
 const externalMfa = computed(() => route.query.skif4er === 'mfa')
 const externalError = computed(() => route.query.skif4er === 'failed' || route.query.skif4er === 'unavailable')
 
 onMounted(async () => {
-  try { skif4erEnabled.value = (await api.get<{enabled:boolean}>('/auth/skif4er/status')).enabled === true }
+  try { const status = await api.get<{enabled:boolean;registration_enabled:boolean}>('/auth/skif4er/status'); skif4erEnabled.value = status.enabled === true; skif4erRegistration.value = status.registration_enabled === true }
   catch { skif4erEnabled.value = false }
   if (externalError.value) error.value = 'Не удалось войти через SkiF4er ID. Проверьте подключение и привязку учётной записи.'
 })
@@ -80,7 +81,7 @@ async function cancelExternal() {
         <button class="btn primary" :disabled="busy" type="submit">{{ busy ? 'Проверка…' : 'Войти' }}</button>
       </form>
       <div v-if="skif4erEnabled" class="external-login">
-        <p class="muted">Или используйте привязанную учётную запись</p>
+        <p class="muted">{{ skif4erRegistration ? 'Войти или создать новый аккаунт с подтверждённым email' : 'Или используйте привязанную учётную запись' }}</p>
         <button class="btn external-login-btn" type="button" :disabled="busy" @click="beginExternal">Войти через SkiF4er ID</button>
       </div>
     </template>

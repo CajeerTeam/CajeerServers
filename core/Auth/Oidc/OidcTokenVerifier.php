@@ -117,7 +117,19 @@ final class OidcTokenVerifier
                 throw new RuntimeException('OIDC access-token hash mismatch.');
             }
         }
-        return new VerifiedExternalIdentity($issuer, $claims['sub'], hash('sha256', $jwt), $claims['iat'], $claims['exp']);
+        // Only a cryptographically signed, explicitly email_verified=true OIDC claim may
+        // bootstrap a new local account. Neither email nor roles resolve existing users.
+        $email = null;
+        if (($claims['email_verified'] ?? null) === true && is_string($claims['email'] ?? null)) {
+            $candidate = strtolower(trim($claims['email']));
+            if (filter_var($candidate, FILTER_VALIDATE_EMAIL) && strlen($candidate) <= 255) $email = $candidate;
+        }
+        $name = null;
+        if (is_string($claims['name'] ?? null) && strlen($claims['name']) <= 255
+            && ($candidate = trim($claims['name'])) !== '' && !preg_match('/[\x00-\x1f\x7f]/', $candidate)) {
+            $name = $candidate;
+        }
+        return new VerifiedExternalIdentity($issuer, $claims['sub'], hash('sha256', $jwt), $claims['iat'], $claims['exp'], $email, $name);
     }
 
     public static function b64(string $bytes): string { return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '='); }

@@ -667,3 +667,19 @@ Roadmap основан на SemVer, LTS и security-release модели. При
 ## 1.0.3 — SkiF4er ID Provider
 
 Рабочий OIDC провайдер: verified TLS Discovery, JWKS/RS256, PKCE S256, code exchange, 5-минутные атомарные browser-bound OAuth-транзакции в PostgreSQL. Имеется реальная команда проверки подключения `skif4er:doctor`; нет открытого маршрута входа до 1.0.4. См. [SkiF4er ID Provider 1.0.3](docs/SkiF4er-ID-Provider-1.0.3.md).
+
+
+## 1.0.4 — SkiF4er ID Login
+
+- [x] Браузерный OIDC login через реальный PKCE / TLS, session cookie, локальная MFA и операторская привязка.
+- [ ] Реальный production-тест SkiF4er ID и 72-часовой soak.
+
+## 1.0.5 — Account Linking & Registration
+
+- [x] Самостоятельная привязка через CSRF+локальную повторную проверку пароля/MFA и browser-bound OIDC callback.
+- [x] Отвязка с отзывом внешних сессий; локальные password sessions сохраняются.
+- [x] Регистрация новых пользователей по криптографически подтверждённому email_verified=true с opt-in, без автоматического email merge, фиктивного пароля и прав.
+- [x] Миграция 0068 и offline upgrade 1.0.4 → 1.0.5; native/PG тесты включены в release gate.
+- [ ] Реальный PostgreSQL и SkiF4er ID интеграционный E2E, production build, негативные security тесты, 72h soak.
+
+См. [Account Linking & Registration 1.0.5](docs/SkiF4er-Account-Linking-Registration-1.0.5.md).

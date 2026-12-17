@@ -17,12 +17,14 @@ final class SkiF4erLoginController
         private readonly AuthenticationService $auth,
         private readonly SkiF4erFlow $flow,
         private readonly SkiF4erLoginService $login,
+        private readonly SkiF4erAccounts $accounts,
     ) {}
 
     /** Safe to call without building a disabled provider in the DI container. */
     public static function status(): HttpResponse
     {
-        return HttpResponse::json(['enabled'=>EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false')==='true']);
+        return HttpResponse::json(['enabled'=>EnvironmentLoader::getString('SKIF4ER_ID_ENABLED','false')==='true',
+            'registration_enabled'=>SkiF4erAccounts::registrationEnabled()]);
     }
 
     public function start(HttpRequest $request): HttpResponse
@@ -44,17 +46,33 @@ final class SkiF4erLoginController
         $browser=SkiF4erFlow::cookieFromHeader($header);
         $state=$request->query['state']??null;
         $code=$request->query['code']??null;
-        $base=self::redirect('/login?skif4er=failed')->withCookie(SkiF4erFlow::clearCookie())->withCookie(SkiF4erLoginService::clearCookie());
+        $isLink=is_string($state) && $this->accounts->isLinkState($state);
+        $base=self::redirect($isLink?'/settings?skif4er=link_failed':'/login?skif4er=failed')
+            ->withCookie(SkiF4erFlow::clearCookie())->withCookie(SkiF4erLoginService::clearCookie())
+            ->withCookie(SkiF4erAccounts::clearLinkCookie());
         if (!is_string($browser) || !is_string($state) || !is_string($code)
             || isset($request->query['error']) || strlen($code)>2048) return $base;
         try {
+            // Exactly one callback consumes the signed OIDC state. Link requests can
+            // never be accepted as ordinary logins if their link cookie is missing.
+            if ($isLink && SkiF4erAccounts::linkCookieFromHeader($header)===null) return $base;
             $proof=$this->flow->complete($state,$code,$browser);
+            if ($isLink) {
+                $this->accounts->completeLink($state,SkiF4erAccounts::linkCookieFromHeader($header),$proof);
+                return self::redirect('/settings?skif4er=linked')
+                    ->withCookie(SkiF4erFlow::clearCookie())
+                    ->withCookie(SkiF4erAccounts::clearLinkCookie())
+                    ->withCookie(SkiF4erLoginService::clearCookie());
+            }
+            // Provision only when explicitly enabled and the signed ID token asserts
+            // a verified email with no pre-existing local user. No email account merge.
+            $registered=$this->accounts->registerIfEligible($proof,self::clientAddress());
             $accepted=$this->login->accept($proof,self::clientAddress());
             if ($accepted['kind']==='mfa_required') {
-                return self::redirect('/login?skif4er=mfa')->withCookie(SkiF4erFlow::clearCookie())
+                return self::redirect('/login?skif4er=mfa')->withCookie(SkiF4erAccounts::clearLinkCookie())->withCookie(SkiF4erFlow::clearCookie())
                     ->withCookie($accepted['cookie']);
             }
-            return self::redirect('/')->withCookie(SkiF4erFlow::clearCookie())
+            return self::redirect($registered?'/settings':'/')->withCookie(SkiF4erAccounts::clearLinkCookie())->withCookie(SkiF4erFlow::clearCookie())
                 ->withCookie(SkiF4erLoginService::clearCookie())->withCookie($accepted['login']['cookie']);
         } catch (Throwable $e) {
             // Avoid exposing identity existence, token details, internal errors or provider data.

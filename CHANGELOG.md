@@ -1,3 +1,11 @@
+## [1.0.5] — 2026-12-17 — SkiF4er ID Account Linking & Registration
+
+- Implement self-service OIDC linking with CSRF, password/MFA reauthentication, session and browser binding, one-use callback and audited binding by issuer + subject only.
+- Implement secure account unlink: revoke linked external sessions using foreign-key cascade, keep existing password sessions. Only password-backed users can self-unlink.
+- Add opt-in OIDC registration from signed `email_verified=true` claims: no auto-merge, no roles, no workspaces, NULL local password, isolated registration collisions.
+- Add Nuxt profile controls, JWT verified-email handling, routes, migration 0068 and offline upgrade 1.0.4 to 1.0.5.
+- Add smoke and isolated PostgreSQL integration tests. Stable channel remains gated on a real deployment and strict acceptance.
+
 ## [1.0.4] — 2026-12-17 — SkiF4er ID Login
 
 - Deliver live GET `/auth/skif4er/start` and `/callback` browser redirects, verified OIDC authorization code exchange, confidential token verification, and local signed-in session for an existing issuer/subject identity.
