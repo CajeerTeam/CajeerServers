@@ -1,3 +1,11 @@
+## 1.1.0 — Additional Auth: SkiF4er ID (public release candidate)
+
+- Supported offline upgrade from 1.0.9 to 1.1.0 with the existing encrypted backup and 70 immutable SQL migrations.
+- Enabled signed candidate distribution and independently approved stable install for 1.1.0; approval remains impossible without strict acceptance and 72-hour soak evidence.
+- Hardened live provider acceptance: trusted candidate SHA-256, full sealed deployment byte verification, bounded OIDC diagnostics and exact pinned issuer.
+- Completed staging CI wiring for the real SkiF4er ID user, provider URL, MFA seed and browser selectors; preflight checks live external-login policy and provider origin.
+- Added native fail-closed regression and tested the real signed distribution code path. Source release stays in `development` until external production acceptance.
+
 ## 1.0.9 — Full Auth Integration & Release Candidate
 
 - Execute complete HTTPS/OIDC RSA+PKCE authorization and PostgreSQL session journey against disposable PG17/18 with real TLS socket; reject browser-state, nonce, PKCE and replay attacks.

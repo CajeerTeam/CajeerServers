@@ -59,6 +59,7 @@ final class ReleaseVerifier
                   'tests/skif4er-oidc-full-postgres.py','tests/skif4er-oidc-full-postgres.php',
                   'scripts/verify-skif4er-live.php','tests/skif4er-acceptance-smoke.py',
                   'admin/tests/e2e/skif4er-login.spec.ts','docs/SkiF4er-Full-Auth-Acceptance-1.0.9.md',
+                  'tests/skif4er-stable-release-smoke.py','docs/SkiF4er-Stable-Release-1.1.0.md',
                   'migrations/pgsql/0007_admin_ui_permissions.sql', 'migrations/pgsql/0008_inventory_readiness.sql',
                   'core/Inventory/InventoryReadiness.php', 'migrations/pgsql/0009_organizations_workspaces.sql',
                   'core/Workspace/WorkspaceService.php', 'core/Workspace/WorkspaceController.php',

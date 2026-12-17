@@ -697,3 +697,15 @@ Roadmap основан на SemVer, LTS и security-release модели. При
 - [ ] Promote 1.1.0 to stable only after independently reviewed acceptance evidence.
 
 See `docs/SkiF4er-Full-Auth-Acceptance-1.0.9.md`.
+
+## 1.1.0 — Additional Auth: SkiF4er ID (код интегрирован; stable acceptance pending)
+
+- [x] Сохранены рабочие OIDC login/PKCE, локальная MFA, SSO, Account Linking, Identity Administration и offline recovery.
+- [x] Исполняемый offline upgrade 1.0.9 → 1.1.0 с сохранением 70 SQL-миграций и проверяемым backup.
+- [x] 1.1.0 поддерживается системой подписанной stable-дистрибуции без обхода приёмки.
+- [x] Live issuer gate проверяет точный доверенный кандидат и целостность развёртывания до обращения к provider; CLI ограничен по времени.
+- [x] Browser E2E CI получает реальные секреты из GitHub Actions environment и проверяет действующую политику внешнего входа.
+- [ ] Выполнить реальные PostgreSQL 17/18, Redis, Nuxt production, SkiF4er ID браузерный E2E, DR, capacity, 72-часовой soak.
+- [ ] Получить независимые security/compatibility/capacity/DR approvals и опубликовать подписанный stable release.
+
+См. [SkiF4er Stable Release 1.1.0](docs/SkiF4er-Stable-Release-1.1.0.md).

@@ -2,7 +2,7 @@ import process from 'node:process'
 import {readFileSync} from 'node:fs'
 
 /** Fail closed before browser tests can modify an infrastructure inventory. */
-const required=['E2E_BASE_URL','E2E_ADMIN_EMAIL','E2E_ADMIN_PASSWORD','E2E_ALLOW_WRITES','E2E_ISOLATED_STAGING','E2E_ADMIN_TOTP_SECRET','E2E_CONNECTOR_UI','E2E_VAULT_BINDINGS','E2E_TRANSFER_WRITABLE','E2E_HISTORY_WRITABLE','E2E_VAULT_UI','E2E_EXPECT_WORKER','E2E_SKIF4ER_PROVIDER_ORIGIN','E2E_SKIF4ER_USER','E2E_SKIF4ER_PASSWORD','E2E_SKIF4ER_USERNAME_SELECTOR','E2E_SKIF4ER_PASSWORD_SELECTOR','E2E_SKIF4ER_SUBMIT_SELECTOR','E2E_SKIF4ER_EXPECTED_EMAIL','E2E_SKIF4ER_LOCAL_TOTP_SECRET']
+const required=['E2E_BASE_URL','E2E_ADMIN_EMAIL','E2E_ADMIN_PASSWORD','E2E_ALLOW_WRITES','E2E_ISOLATED_STAGING','E2E_ADMIN_TOTP_SECRET','E2E_CONNECTOR_UI','E2E_VAULT_BINDINGS','E2E_TRANSFER_WRITABLE','E2E_HISTORY_WRITABLE','E2E_VAULT_UI','E2E_EXPECT_WORKER','E2E_SKIF4ER_PROVIDER_ORIGIN','CAJEER_SKIF4ER_ACCEPT_ISSUER','E2E_SKIF4ER_USER','E2E_SKIF4ER_PASSWORD','E2E_SKIF4ER_USERNAME_SELECTOR','E2E_SKIF4ER_PASSWORD_SELECTOR','E2E_SKIF4ER_SUBMIT_SELECTOR','E2E_SKIF4ER_EXPECTED_EMAIL','E2E_SKIF4ER_LOCAL_TOTP_SECRET']
 const missing=required.filter(key=>!process.env[key])
 if (missing.length) {console.error(`Missing required E2E variables: ${missing.join(', ')}`);process.exit(2)}
 if (process.env.E2E_ALLOW_WRITES!=='1'||process.env.E2E_ISOLATED_STAGING!=='1') {
@@ -37,6 +37,15 @@ if(idp.protocol!=='https:' || idp.pathname!=='/' || idp.search || idp.hash || id
   || ['localhost','127.0.0.1'].includes(idp.hostname) || /\.(?:test|invalid|example|localhost)$/.test(idp.hostname)) {
   console.error('Interactive OIDC E2E requires a distinct real HTTPS provider, not a local fixture');process.exit(2)
 }
+// The E2E browser and live provider verifier must authenticate against the same pinned issuer.
+let pinnedIssuer
+try {pinnedIssuer=new URL(process.env.CAJEER_SKIF4ER_ACCEPT_ISSUER)}
+catch {console.error('Invalid pinned SkiF4er issuer');process.exit(2)}
+if(pinnedIssuer.origin!==idp.origin || pinnedIssuer.protocol!=='https:' || pinnedIssuer.username || pinnedIssuer.password
+  || pinnedIssuer.search || pinnedIssuer.hash || !pinnedIssuer.hostname.includes('.')
+  || /\.(?:test|invalid|example|localhost)$/.test(pinnedIssuer.hostname)) {
+  console.error('Interactive OIDC provider and pinned issuer must match on a real HTTPS origin');process.exit(2)
+}
 if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(process.env.E2E_SKIF4ER_EXPECTED_EMAIL)){
   console.error('Interactive OIDC E2E requires a dedicated linked user email');process.exit(2)
 }
@@ -53,6 +62,8 @@ try {
   if(system.version!==version||system.api_version!=='v1')throw new Error('Staging API version differs from checkout')
   const candidate=process.env.CAJEER_CANDIDATE_ID
   if(candidate&&(!/^[a-f0-9]{64}$/.test(candidate)||system.candidate_id!==candidate))throw new Error('Staging candidate identity differs from sealed build')
+  const identity=await (await get('/api/v1/auth/skif4er/status','application/json')).json()
+  if(identity.enabled!==true)throw new Error('Deployed SkiF4er ID login is disabled by environment or live policy')
   const ready=await (await get('/api/v1/ready','application/json')).json()
   if(ready.status!=='ready')throw new Error('Staging API is not ready')
   const login=await (await get('/login','text/html')).text()

@@ -96,6 +96,7 @@ $run('SkiF4er signed back-channel logout and session protections', [PHP_BINARY,'
 $run('SkiF4er security and offline recovery regressions', [PHP_BINARY,'tests/skif4er-security-recovery-smoke.php'], $root);
 $run('SkiF4er identity administration policy and RBAC', [PHP_BINARY,'tests/skif4er-identity-admin-smoke.php'], $root);
 $run('SkiF4er auth acceptance gate regressions', ['python3','tests/skif4er-acceptance-smoke.py'], $root);
+$run('SkiF4er 1.1.0 stable release path regressions', ['python3','tests/skif4er-stable-release-smoke.py'], $root);
 $run('Sealed candidate regressions', ['python3','tests/candidate-release-test.py'], $root);
 $run('Stable distribution signature and installation regressions', ['python3','tests/release-distribution-test.py'], $root);
 $run('Portable production output regressions', ['python3','tests/normalize-release-output-test.py'], $root);

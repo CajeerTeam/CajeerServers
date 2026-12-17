@@ -188,4 +188,7 @@ class PatchDistributionTests(DistributionTests):
 class AuthenticationCoreDistributionTests(PatchDistributionTests):
     VERSION = '1.0.8'
 
+class StableAuth110DistributionTests(PatchDistributionTests):
+    VERSION = '1.1.0'
+
 if __name__ == '__main__': unittest.main(verbosity=2)

@@ -6,6 +6,10 @@
 
 **CajeerServers** — русскоязычная self-hosted веб-оболочка для наблюдения и управления инфраструктурой. Это **не ОС**, не прошивка и не замена Proxmox/VMmanager. В 0.4.0 добавлена реальная серверная проверка ожидающей версии Credentials Vault через Proxmox с MFA и блокировкой активации без proof; в 0.3.9 добавлена работающая админ-панель Credentials Vault с browser E2E для изолированного staging; в 0.3.8 добавлены шифрованные CLI-backups и offline recovery; в 0.3.7 реализована read-only интеграция Proxmox VE через HTTPS; в 0.4.4 добавлена read-only интеграция VMmanager 6; в 0.4.5 добавлены рабочие SSH и WinRM драйверы; в 0.4.6 добавлены SNMP и постоянный Connector Health; custom поддерживается через доверенный PHP SDK.
 
+## Версия 1.1.0 — Additional Auth: SkiF4er ID
+
+Выпуск включает действующий OIDC-вход, локальную MFA, привязку и регистрацию, отзыв SSO-сессий и Identity Administration из версий 1.0.2–1.0.9. Завершена поддержка offline upgrade 1.0.9 → 1.1.0, подписанной stable-дистрибуции, проверки целостности развёрнутого кандидата и настоящей SkiF4er ID приёмки. **Исходный канал остаётся development**, пока независимый оператор не пройдёт PostgreSQL/Redis/E2E, DR, capacity, 72-часовой soak и не подпишет stable approval. [Инструкция по выпуску](docs/SkiF4er-Stable-Release-1.1.0.md).
+
 ## Версия 1.0.4 — SkiF4er ID Login
 
 Рабочий браузерный OIDC login: проверенный HTTPS/PKCE callback, одноразовая cookie-сессия, автоматическая выдача PostgreSQL-сессии для привязанного пользователя без MFA и отдельная локальная TOTP/recovery форма с зашифрованным ticket и ограничением попыток для MFA-аккаунтов. Операторская `skif4er:link` позволяет подготовить проверенную привязку без автосопоставления email. Маршруты `/api/v1/auth/skif4er/*`, миграция `0067`, offline upgrade 1.0.3 → 1.0.4. [Установка и тестирование](docs/SkiF4er-ID-Login-1.0.4.md). Самостоятельная привязка реализована в 1.0.5.

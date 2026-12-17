@@ -386,6 +386,7 @@ STRICT_REQUIRED = frozenset((
     'SkiF4er identity administration policy and RBAC',
     'SkiF4er security and offline recovery regressions',
     'SkiF4er auth acceptance gate regressions',
+    'SkiF4er 1.1.0 stable release path regressions',
     'runtime smoke', 'http smoke', 'database smoke', 'installer smoke', 'upgrade smoke', 'auth smoke',
     'security smoke', 'security-hardening smoke', 'infrastructure smoke', 'runtime-reliability smoke',
     'performance smoke', 'observability smoke', 'admin smoke', 'release smoke',
